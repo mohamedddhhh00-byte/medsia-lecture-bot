@@ -14,6 +14,8 @@ class Config:
     def __init__(self):
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         self.groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+        self.gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        self.gemini_model = os.environ.get("GEMINI_MODEL", "gemini-3-flash-preview")
         self.data_dir = os.environ.get("DATA_DIR", "./data")
         self.db_path = os.path.join(self.data_dir, "medsia.sqlite3")
         self.daily_jobs = _int("DAILY_JOB_LIMIT", 3)

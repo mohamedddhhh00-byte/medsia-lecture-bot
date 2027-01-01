@@ -17,7 +17,7 @@ import time
 import uuid
 
 from app import doc as docmod, webhook
-from app import figures, library, messages_ar as M, note_en, note_flow
+from app import engine as enginemod, figures, library, messages_ar as M, note_en, note_flow
 from app.config import Config
 from app.groq import Groq, GroqError, duration_of, ffmpeg_bin
 from app.limits import Limiter
@@ -83,9 +83,9 @@ class MedsiaBot:
         self.tg = Telegram(config.token, api=config.telegram_api, files=config.telegram_files)
         self.store = Store(config.db_path)
         self.limiter = Limiter(self.store, config)
-        self.groq = Groq(config.groq_key, base=config.groq_base,
-                         whisper_model=config.transcribe_model,
-                         chat_model=config.chat_model, log=log.info)
+        # Gemini transcribes and writes; Groq is the fallback. The bot only ever talks
+        # to this object, so nothing downstream knows which engine answered.
+        self.groq = enginemod.Engine(config, log_=log)
         self.jobs = queue.Queue()
         self.offset_path = os.path.join(config.data_dir, "offset.txt")
         self.pending_dir = os.path.join(config.data_dir, "pending")
@@ -110,6 +110,11 @@ class MedsiaBot:
             pass
 
     # -- routing --------------------------------------------------------
+    @property
+    def pause(self):
+        """Seconds to wait between model calls: only the Groq fallback needs one."""
+        return 0 if getattr(self.groq, "gemini", None) is not None else self.config.note_pause
+
     def handle(self, update):
         if update.get("callback_query"):
             return self.on_callback(update["callback_query"])
@@ -533,7 +538,7 @@ class MedsiaBot:
     def build_document(self, text, lang, audio_path=None):
         """The note: written by the model, checked against her words, never invented."""
         if lang == "en":
-            document, dropped = note_en.build(text, self.groq, pause=self.config.note_pause,
+            document, dropped = note_en.build(text, self.groq, pause=self.pause,
                                               log=log.info, lang="en")
             if document is not None:
                 log.info("english note: %d blocks kept, %d dropped", document.kept,
@@ -541,7 +546,7 @@ class MedsiaBot:
                 return document
         note = None
         try:
-            note = note_flow.build_from_model(text, self.groq, pause=self.config.note_pause,
+            note = note_flow.build_from_model(text, self.groq, pause=self.pause,
                                               log=log.info)
         except Exception as exc:                         # noqa: BLE001
             log.info("model note failed (%s), falling back to the extractor", exc)
@@ -553,7 +558,7 @@ class MedsiaBot:
     def build_questions(self, text, lang):
         pairs = []
         try:
-            pairs = note_en.build_questions(text, self.groq, pause=self.config.note_pause,
+            pairs = note_en.build_questions(text, self.groq, pause=self.pause,
                                             log=log.info, lang=lang)
         except Exception as exc:                         # noqa: BLE001
             log.info("questions failed (%s)", exc)
