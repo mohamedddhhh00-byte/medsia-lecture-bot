@@ -12,17 +12,22 @@ import subprocess
 from app.groq import ffmpeg_bin
 
 
-def clean(src, dst, log=None):
+def clean(src, dst, log=None, level=None):
     """Write a cleaned mono 16 kHz copy of src to dst. Returns dst, or src if it failed."""
     log = log or (lambda *a, **k: None)
     ffmpeg = ffmpeg_bin()
     if not ffmpeg:
         return src
-    filters = ",".join([
-        "highpass=f=80",                 # room rumble and desk thumps
-        "afftdn=nf=-25",                 # steady hall noise
-        "loudnorm=I=-16:TP=-1.5:LRA=11",  # even level, nothing clipped
-    ])
+    # "fast" is the default because the free host has a tenth of a CPU: the spectral
+    # denoiser (afftdn) alone took 28 s for a 34-minute recording on a normal machine,
+    # which becomes minutes there. High-pass plus loudness is most of the benefit.
+    level = (level or os.environ.get("AUDIO_CLEAN", "fast")).strip().lower()
+    if level in ("0", "off", "no", "false"):
+        return src
+    chain = ["highpass=f=80", "loudnorm=I=-16:TP=-1.5:LRA=11"]
+    if level in ("full", "max"):
+        chain.insert(1, "afftdn=nf=-25")
+    filters = ",".join(chain)
     cmd = [ffmpeg, "-v", "error", "-y", "-i", src,
            "-af", filters, "-ac", "1", "-ar", "16000", "-c:a", "aac", "-b:a", "64k", dst]
     try:
