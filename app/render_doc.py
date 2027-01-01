@@ -247,8 +247,17 @@ table.figs td { width: 50%%; vertical-align: top; }
 """
 
 
+# Keep a section bar, its sub-heading and a box on one page: a bar split across a page
+# break leaves a numbered badge with no title on the next page.
+NO_SPLIT = '''
+.sec, .sec table, .pill, .box { break-inside: avoid; page-break-inside: avoid; }
+.pill, h3 { break-after: avoid; page-break-after: avoid; }
+figcaption { break-before: avoid; }
+'''
+
+
 def _css(fonts):
-    return CSS % dict(
+    return (CSS % dict(
         green=GREEN, green_deep=GREEN_DEEP, ink=INK, muted=MUTED, mint=MINT, mint_line=MINT_LINE,
         gold=GOLD, gold_soft=GOLD_SOFT, gold_bg=GOLD_BG, paper=PAPER, red=RED, red_bg=RED_BG,
         line=LINE,
@@ -257,7 +266,7 @@ def _css(fonts):
         naskh="file://" + os.path.abspath(fonts["naskh"]),
         naskh_bold="file://" + os.path.abspath(fonts["naskh_bold"]),
         mark="file://" + os.path.abspath(_mark_font(fonts)),
-    )
+    )) + NO_SPLIT
 
 
 def _mark_font(fonts):
