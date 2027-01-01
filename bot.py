@@ -114,7 +114,11 @@ class MedsiaBot:
     @property
     def pause(self):
         """Seconds to wait between model calls: only the Groq fallback needs one."""
-        return 0 if getattr(self.groq, "gemini", None) is not None else self.config.note_pause
+        # Gemini's free tier allows five requests a minute for the whole project, so the
+        # note's parts have to be paced; without this the later parts come back 429.
+        if getattr(self.groq, "gemini", None) is not None:
+            return int(os.environ.get("GEMINI_PAUSE_SECONDS", "12"))
+        return self.config.note_pause
 
     def handle(self, update):
         self.clear_stale_jobs()
