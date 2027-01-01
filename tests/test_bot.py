@@ -753,6 +753,48 @@ class RenderTest(unittest.TestCase):
             door.shutdown()
         self.assertIsNone(health.serve(status={}) if not os.environ.get("PORT") else None)
 
+    def test_the_note_takes_its_pictures_from_the_book(self):
+        """A figure goes under the topic, in a frame, with the book's caption underneath."""
+        import pymupdf
+        from app import figures, library
+        from app.doc import Document
+        from app.render_doc import note_pdf
+        folder = tempfile.mkdtemp()
+
+        # a "book" with one picture on its second page, captioned underneath
+        png = os.path.join(folder, "plate.png")
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 420, 320))
+        pix.set_rect(pix.irect, (230, 240, 250))
+        pix.set_rect(pymupdf.IRect(20, 20, 200, 160), (40, 110, 90))
+        pix.set_rect(pymupdf.IRect(220, 40, 400, 300), (190, 60, 70))
+        pix.save(png)
+        book = os.path.join(folder, "book.pdf")
+        doc = pymupdf.open()
+        page = doc.new_page()
+        page.insert_text((60, 60), "Chapter one")
+        page = doc.new_page()
+        page.insert_image(pymupdf.Rect(60, 80, 460, 400), filename=png)
+        page.insert_text((60, 440), "The ovarian fossa from the lateral pelvic wall")
+        doc.save(book)
+
+        class StubBooks:
+            ready = True
+
+            def figures_for(self, topic, outdir, limit=3):
+                return library.page_figures(book, 2, 2, outdir, "Clinical Anatomy", limit)
+
+        document = Document(title="Lecture")
+        document.add("The ovary", "Position", {"kind": "bullet", "text": "It sits in the fossa."})
+        placed = figures.attach_books(document, StubBooks(), folder, per_topic=2)
+        self.assertEqual(1, placed)
+        self.assertEqual(1, len(document.chapters[0]["topics"][0]["images"]))
+
+        out = os.path.join(folder, "note.pdf")
+        note_pdf(document, out, ["34:10 min"], fonts=FONTS)
+        page_text = "".join(pymupdf.open(out)[i].get_text()
+                            for i in range(pymupdf.open(out).page_count))
+        self.assertIn("ovarian fossa from the lateral pelvic wall", page_text)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -179,7 +179,10 @@ body.ar table.tbl th { text-align: right; }
 
 /* -- figures ----------------------------------------------------------- */
 figure { margin: 10pt 0 12pt 0; text-align: center; page-break-inside: avoid; }
-figure img { max-width: 100%%; max-height: 250pt; border: 0.7pt solid %(mint_line)s; padding: 2pt;
+table.figrow { width: 100%%; table-layout: fixed; border-collapse: separate; border-spacing: 8pt 0;
+               margin: 6pt 0 4pt 0; }
+table.figrow td { vertical-align: top; text-align: center; }
+figure img { max-width: 100%%; max-height: 200pt; border: 0.7pt solid %(mint_line)s; padding: 2pt;
              background: #ffffff; }
 figcaption { font-family: 'Inter'; font-size: 8.2pt; color: %(muted)s; margin-top: 4pt; }
 
@@ -321,9 +324,22 @@ def _table(block):
 
 
 def _figures(images):
-    return "".join('<figure><img src="file://%s"><figcaption>%s</figcaption></figure>'
-                   % (os.path.abspath(image["path"]), esc(image.get("caption") or ""))
-                   for image in images)
+    """The pictures under their topic: one across, or two side by side in thin frames."""
+    if not images:
+        return ""
+    def cell(image):
+        return ('<td><figure><img src="file://%s"><figcaption>%s</figcaption></figure></td>'
+                % (os.path.abspath(image["path"]), esc(image.get("caption") or "")))
+    if len(images) == 1:
+        return '<table class="figrow"><tr>%s</tr></table>' % cell(images[0])
+    rows = []
+    for start in range(0, len(images), 2):
+        pair = images[start:start + 2]
+        cells = "".join(cell(image) for image in pair)
+        if len(pair) == 1:
+            cells += "<td></td>"
+        rows.append("<tr>%s</tr>" % cells)
+    return '<table class="figrow">%s</table>' % "".join(rows)
 
 
 def note_html(document, chips, subtitle="", unclear=None, fonts=None, logo=None):

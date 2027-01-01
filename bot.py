@@ -460,12 +460,22 @@ class MedsiaBot:
                     return
                 document.title = title
                 document.unclear = self.unclear(audio)
-                if deck:
-                    try:
-                        placed = figures.attach(document, deck, folder)
-                        log.info("placed %d figure(s) from the deck", placed)
-                    except Exception:                # noqa: BLE001
-                        log.exception("the deck could not be read; the note goes without pictures")
+                if settings["images"]:
+                    # the college book first; the lecture's own deck fills what it does not cover
+                    books = library.Books(self.config.supabase_url, self.config.supabase_key,
+                                          self.config.book_cache, log=log.info)
+                    if books.ready:
+                        try:
+                            placed = figures.attach_books(document, books, folder, log=log.info)
+                            log.info("placed %d figure(s) from the books", placed)
+                        except Exception:            # noqa: BLE001
+                            log.exception("the books could not be read; the note goes on")
+                    if deck:
+                        try:
+                            placed = figures.attach(document, deck, folder)
+                            log.info("placed %d figure(s) from the deck", placed)
+                        except Exception:            # noqa: BLE001
+                            log.exception("the deck could not be read; the note goes without pictures")
                 self.step(chat_id, progress_id, M.PROGRESS_RENDER)
                 pages = note_pdf(document, pdf, chips, subtitle="مذكرة محاضرة",
                                  unclear=document.unclear, fonts=self.fonts(),

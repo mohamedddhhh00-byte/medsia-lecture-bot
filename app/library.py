@@ -128,14 +128,32 @@ class Books:
                 break
         return sections
 
+    def figures_for(self, topic, outdir, limit=3):
+        """The pictures of one topic: the best matching section's pages, pulled apart."""
+        for section in self.find(topic, limit=3):
+            book = self.book_for(section)
+            if not book:
+                continue
+            try:
+                path = self.path_of(book)
+            except Exception as exc:                  # noqa: BLE001
+                self.log("book download failed (%s): %s" % (exc, book.get("title")))
+                continue
+            first = max(1, int(section.get("page_from") or 1))
+            last = max(first, int(section.get("page_to") or first))
+            figures = page_figures(path, first, last, outdir, book.get("title") or "", limit)
+            if figures:
+                return figures
+        return []
+
 
 def caption_below(page, rect):
     """The line printed under a figure: the book's own caption, when there is one."""
-    band = (rect.x0 - 20, rect.y1 + 2, rect.x1 + 20, rect.y1 + 46)
+    band = (rect.x0 - 20, rect.y1 + 2, rect.x1 + 20, rect.y1 + 58)
     best = None
     for block in page.get_text("blocks"):
         x0, y0, x1, y1, text = block[0], block[1], block[2], block[3], block[4]
-        if y0 < band[1] or y1 > band[3]:
+        if not band[1] <= y0 <= band[3]:       # the line starts just under the picture
             continue
         if x1 < band[0] or x0 > band[2]:
             continue
