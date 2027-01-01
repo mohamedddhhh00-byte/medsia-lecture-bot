@@ -409,7 +409,9 @@ class MedsiaBot:
 
             self.step(chat_id, progress_id, M.STAGES)
             self.step(chat_id, progress_id, M.PROGRESS_CLEAN)
+            _t = time.time()
             cleaned = audiomod.clean(audio, os.path.join(folder, "clean.m4a"), log=log.info)
+            log.info("stage clean: %.1fs", time.time() - _t)
             self.step(chat_id, progress_id, M.PROGRESS_START.format(minutes=int((seconds or 0) / 60)))
 
             def on_progress(part, total):
@@ -418,8 +420,10 @@ class MedsiaBot:
                 else:
                     self.tg.typing(chat_id)
 
+            _t = time.time()
             text = self.groq.transcribe(cleaned, folder, chunk_seconds=self.config.chunk_seconds,
                                         on_progress=on_progress)
+            log.info("stage transcribe: %.1fs (%d words)", time.time() - _t, len(text.split()))
             if self.config.restore_terms:
                 text = apply_terms(text)      # "الأوفري" comes back as "ovary"
             if not text.strip():
