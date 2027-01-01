@@ -430,7 +430,10 @@ class MedsiaBot:
                 self.step(chat_id, progress_id, M.PROGRESS_RENDER)
                 pages = verbatim_pdf(text, seconds or 0, pdf, title=title,
                                      subtitle="التفريغ الحرفي، بكلام الدكتور زي ما اتقال",
-                                     chips=chips, fonts=self.fonts(), logo=self.config.logo)
+                                     chips=chips, fonts=self.fonts(), logo=self.config.logo,
+                                     meta=[M.META_VERBATIM, "%s %s" % (M.META_DURATION,
+                                                                       fmt_duration(seconds)),
+                                           "%s %s" % (M.META_WORDS, "{:,}".format(words))])
                 what = M.WHAT_VERBATIM
             elif mode == "questions":
                 self.step(chat_id, progress_id, M.PROGRESS_QUESTIONS)
@@ -441,7 +444,12 @@ class MedsiaBot:
                 self.step(chat_id, progress_id, M.PROGRESS_RENDER)
                 pages = questions_pdf(pairs, pdf, title=title,
                                       subtitle="What she stressed in the lecture",
-                                      chips=chips, fonts=self.fonts(), logo=self.config.logo)
+                                      chips=chips, fonts=self.fonts(), logo=self.config.logo,
+                                      strip=(M.STRIP_QUESTIONS if settings["lang"] == "en"
+                                             else M.STRIP_QUESTIONS_AR),
+                                      said=M.SAID_DOCTOR,
+                                      answer=(M.LABEL_ANSWER if settings["lang"] == "en"
+                                              else M.LABEL_ANSWER_AR))
                 what = M.WHAT_QUESTIONS
             else:
                 self.step(chat_id, progress_id, M.PROGRESS_NOTE)

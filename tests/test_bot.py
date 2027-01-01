@@ -683,6 +683,36 @@ class RenderTest(unittest.TestCase):
         self.assertIn("What does the broad ligament cover?", text)
         self.assertIn("IMPORTANT".lower() if False else "Important questions", text)
 
+    def test_a_question_carries_her_words_and_short_points(self):
+        import pymupdf
+        from app.render_doc import questions_pdf
+        out = os.path.join(tempfile.mkdtemp(), "q.pdf")
+        questions_pdf([{"q": "What forms the posterior boundary of the ovarian fossa?",
+                        "points": ["The **ureter**", "The **internal iliac artery**",
+                                   "Lowered by no more than 10 mEq/L"],
+                        "quote": "هلاقي ureter وهلاقي internal iliac artery"}],
+                      out, title="Important questions", fonts=FONTS)
+        doc = pymupdf.open(out)
+        text = "".join(doc[i].get_text() for i in range(doc.page_count))
+        self.assertIn("Important Exam Questions", text)      # the strip over the questions
+        self.assertIn("Q1:", text)
+        self.assertIn("Answer", text)
+        self.assertIn("ureter", text)                        # a point, not a paragraph
+        self.assertIn("كلام الدكتور", text)                   # her own words underneath
+        self.assertIn("internal iliac artery", text)
+
+    def test_the_verbatim_line_says_what_the_document_is(self):
+        import pymupdf
+        from app.render_doc import verbatim_pdf
+        out = os.path.join(tempfile.mkdtemp(), "v.pdf")
+        verbatim_pdf(TRANSCRIPT, 2050, out, title="Lecture transcript", fonts=FONTS,
+                     meta=["تفريغ حرفي", "المدة 34:10", "1,301 كلمة"])
+        doc = pymupdf.open(out)
+        text = "".join(doc[i].get_text() for i in range(doc.page_count))
+        # the Arabic line itself does not survive text extraction; the numbers on it do
+        for wanted in ("34:10", "1,301"):
+            self.assertIn(wanted, text)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

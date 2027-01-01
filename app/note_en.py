@@ -86,18 +86,20 @@ ASK = (
 ASK_QUESTIONS_EN = (
     "Transcript, sentences numbered.\n\n%s\n\n"
     "She marked some points as important or as exam material. Write the questions an examiner "
-    "would ask on those points, in English, and answer each one in one English sentence taken "
-    "from what she said. Every answer carries the exact Arabic words from the transcript that "
-    "support it. At most 10. JSON only, in this shape: "
-    '{"questions": [{"question": "...", "answer": "...", "quote": "..."}]}'
+    "would ask on those points, in English. Answer each question in 2 to 4 short points of 4 to "
+    "14 words each, never a paragraph; put a ** ** around the one term or number that carries the "
+    "point. Then give the exact Arabic words from the transcript that support the answer. "
+    "At most 10. JSON only, in this shape: "
+    '{"questions": [{"question": "...", "points": ["...", "..."], "quote": "..."}]}'
 )
 
 ASK_QUESTIONS_AR = (
     "التفريغ، جمل مرقّمة.\n\n%s\n\n"
     "الدكتور شدّد على نقط معينة أو قال إنها مهمة أو بتيجي في الامتحان. اكتب الأسئلة اللي ممكن "
-    "تيجي على النقط دي، بالمصري، وكل إجابة تكون جملة واحدة من كلامه هو، ومعاها الاقتباس الحرفي "
-    "من التفريغ اللي بيسندها. 10 أسئلة كتير. رد بـ JSON بس، بالشكل ده: "
-    '{"questions": [{"question": "...", "answer": "...", "quote": "..."}]}'
+    "تيجي على النقط دي، بالمصري، وكل إجابة تبقى من 2 لـ 4 نقط قصيرة (4 لـ 14 كلمة للنقطة)، مش "
+    "باراجراف، وحط ** ** حوالين المصطلح أو الرقم المهم. ومعاها الاقتباس الحرفي من التفريغ اللي "
+    "بيسند الإجابة. 10 أسئلة كتير. رد بـ JSON بس، بالشكل ده: "
+    '{"questions": [{"question": "...", "points": ["...", "..."], "quote": "..."}]}'
 )
 
 MAX_QUESTIONS = 10
@@ -302,6 +304,21 @@ def build(text, groq, pause=30, log=None, chunk_sentences=45, lang="en"):
     return document, dropped
 
 
+def _plain(point):
+    """A point with the design's own marks taken out, for checking against the transcript."""
+    return " ".join(re.sub(r"[*_]{2}", "", point).split())
+
+
+def _sentence(point):
+    """One short answer point: trimmed, marks kept, trailing stop dropped."""
+    return " ".join(str(point).split()).strip(" .،؛;").strip()
+
+
+def _points_of(answer):
+    """An answer that came back as prose, cut at its sentence ends."""
+    return [_sentence(part) for part in re.split(r"(?<=[.!?;])\s+|\s+[-–]\s+", answer) if part.strip()]
+
+
 def build_questions(text, groq, pause=30, log=None, lang="en"):
     """The questions an examiner would ask on the points she stressed."""
     log = log or (lambda *a, **k: None)
@@ -313,23 +330,32 @@ def build_questions(text, groq, pause=30, log=None, lang="en"):
         log("questions failed (%s)" % exc)
         return []
     rows = _parse(raw, "questions") or []
-    items, pairs = [], []
+    items, out = [], []
     for row in rows:
         if not isinstance(row, dict):
             continue
         question = " ".join(str(row.get("question") or "").split())
-        answer = " ".join(str(row.get("answer") or "").split())
         quote = " ".join(str(row.get("quote") or "").split())
-        if not question or not answer:
+        points = [_sentence(p) for p in (row.get("points") or []) if str(p).strip()]
+        if not points:
+            answer = " ".join(str(row.get("answer") or "").split())
+            points = [p for p in _points_of(answer) if p]
+        points = [p for p in points if p][:4]
+        if not question or not points:
             continue
-        items.append(("Q", "bullet", answer, quote))
-        pairs.append((question, answer))
+        for point in points:
+            items.append(("Q", "bullet", _plain(point), quote))
+        out.append({"q": question, "points": points, "quote": quote})
     if not items:
         return []
     kept, dropped = verify.check(items, text)
-    keep = set(sentence for _, _, sentence in kept)
-    out = [(q, a) for q, a in pairs if a in keep][:MAX_QUESTIONS]
-    log("questions: %d kept, %d dropped" % (len(out), len(dropped)))
+    keep = set(_plain(sentence) for _, _, sentence in kept)
+    questions = []
+    for row in out:
+        points = [p for p in row["points"] if _plain(p) in keep]
+        if points:
+            questions.append({"q": row["q"], "points": points, "quote": row["quote"]})
+    log("questions: %d kept, %d points dropped" % (len(questions), len(dropped)))
     if pause:
         time.sleep(pause)
-    return out
+    return questions[:MAX_QUESTIONS]

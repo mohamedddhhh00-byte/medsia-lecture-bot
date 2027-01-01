@@ -181,3 +181,15 @@ def for_error(kind, **kw):
         "failed": FAILED,
         "busy": BUSY_SERVICE,
     }.get(kind, FAILED)
+
+# the line under the title of a verbatim transcript
+META_VERBATIM = "تفريغ حرفي"
+META_DURATION = "المدة"
+META_WORDS = "كلمة"
+
+# the strip over the questions, and the label on the doctor's own words
+STRIP_QUESTIONS = "Important Exam Questions"
+STRIP_QUESTIONS_AR = "أهم أسئلة الامتحان"
+LABEL_ANSWER = "Answer"
+LABEL_ANSWER_AR = "الإجابة"
+SAID_DOCTOR = "كلام الدكتور:"
