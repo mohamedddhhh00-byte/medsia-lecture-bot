@@ -186,7 +186,7 @@ def _parse(raw, key):
     return items if isinstance(items, list) else None
 
 
-def _clean(value, limit=90):
+def _clean(value, limit=200):
     text = " ".join(str(value or "").split()).strip(".:-–—")
     if text.isupper() or text.islower():
         text = text[:1].upper() + text[1:]
@@ -206,12 +206,12 @@ def _flat_blocks(raw_blocks):
         topic = _clean(block.get("topic"))
         sub = _clean(block.get("sub"))
         if kind == "table":
-            head = [_clean(c, 40) for c in (block.get("head") or [])][:4]
+            head = [_clean(c, 60) for c in (block.get("head") or [])][:4]
             rows = []
             for row in block.get("rows") or []:
                 if not isinstance(row, dict):
                     continue
-                cells = [_clean(c, 60) for c in (row.get("cells") or [])][:len(head) or 4]
+                cells = [_clean(c, 120) for c in (row.get("cells") or [])][:len(head) or 4]
                 if len(cells) >= 2 and any(cells):
                     rows.append({"cells": cells, "quote": " ".join(str(row.get("quote") or "").split())})
             if len(head) >= 2 and len(rows) >= 2:
@@ -253,6 +253,74 @@ def _check(items, text, log):
     return kept, dropped
 
 
+
+def _tokens(text):
+    return set(re.findall(r"[a-z]{3,}", (text or "").lower()))
+
+
+def _same_point(a, b):
+    """Two points that say the same thing, even when the model worded them differently."""
+    if not a or not b:
+        return False
+    union = a | b
+    return len(a & b) / len(union) >= 0.5
+
+
+def _dedup(kept, log):
+    """Drop what the note already said: the same point twice, and a chapter that only repeats.
+
+    A lecture circles back; the model writes the circle twice. The reader wants each point once,
+    in the order she first made it.
+    """
+    seen, out, removed = [], [], 0
+    per_chapter = {}
+    for chapter, topic, sub, kind, payload in kept:
+        if kind == "table":
+            rows = payload.get("rows") or []
+            body = " ".join(" ".join((r.get("cells") if isinstance(r, dict) else r) or []) for r in rows)
+        else:
+            body = payload.get("text") or ""
+        tokens = _tokens(body)
+        if any(_same_point(tokens, old) for old in seen):
+            removed += 1
+            per_chapter.setdefault(chapter, [0, 0])[1] += 1
+            continue
+        seen.append(tokens)
+        per_chapter.setdefault(chapter, [0, 0])[0] += 1
+        out.append((chapter, topic, sub, kind, payload))
+    # a chapter whose points were nearly all repeats adds nothing
+    thin = set()
+    for chapter, (fresh, repeats) in per_chapter.items():
+        if fresh + repeats >= 3 and repeats / (fresh + repeats) >= 0.5 and fresh <= 2:
+            thin.add(chapter)
+    if thin:
+        out = [item for item in out if item[0] not in thin]
+        removed += sum(per_chapter[c][0] for c in thin)
+    if removed:
+        log("note: %d repeated points removed" % removed)
+    return out
+
+def _prune_empty(document):
+    """No heading stands over nothing: a sub-heading with no point under it, and a topic with
+    no block at all, both leave the page."""
+    for chapter in document.chapters:
+        for topic in chapter["topics"]:
+            blocks = topic["blocks"]
+            while blocks and blocks[-1].get("kind") == "sub":
+                blocks.pop()
+            clean = []
+            for index, block in enumerate(blocks):
+                if block.get("kind") == "sub":
+                    nxt = blocks[index + 1] if index + 1 < len(blocks) else None
+                    if nxt is None or nxt.get("kind") == "sub":
+                        continue
+                clean.append(block)
+            topic["blocks"] = clean
+        chapter["topics"] = [t for t in chapter["topics"] if t["blocks"]]
+    document.chapters = [c for c in document.chapters if c["topics"]]
+    return document
+
+
 def _document(kept, lang):
     """Blocks in order, with the sub-topic heading put in front of the blocks it heads."""
     document = Document(lang=lang)
@@ -266,7 +334,7 @@ def _document(kept, lang):
             document.add(chapter, topic, {"kind": "sub", "text": sub})
         current = (chapter, topic, sub)
         document.add(chapter, topic, dict(payload, kind=kind))
-    return document
+    return _prune_empty(document)
 
 
 def build(text, groq, pause=30, log=None, chunk_sentences=45, lang="en"):
@@ -316,6 +384,7 @@ def build(text, groq, pause=30, log=None, chunk_sentences=45, lang="en"):
         return None, []
 
     kept, dropped = _check(items, text, log)
+    kept = _dedup(kept, log)
     log("note: %d blocks kept, %d dropped" % (len(kept), len(dropped)))
     if not kept:
         return None, dropped
