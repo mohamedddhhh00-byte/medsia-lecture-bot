@@ -21,7 +21,7 @@ def clean(src, dst, log=None, level=None):
     # "fast" is the default because the free host has a tenth of a CPU: the spectral
     # denoiser (afftdn) alone took 28 s for a 34-minute recording on a normal machine,
     # which becomes minutes there. High-pass plus loudness is most of the benefit.
-    level = (level or os.environ.get("AUDIO_CLEAN", "fast")).strip().lower()
+    level = (level or os.environ.get("AUDIO_CLEAN", "off")).strip().lower()
     if level in ("0", "off", "no", "false"):
         return src
     chain = ["highpass=f=80", "loudnorm=I=-16:TP=-1.5:LRA=11"]
