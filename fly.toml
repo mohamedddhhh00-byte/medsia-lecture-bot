@@ -1,0 +1,26 @@
+# Fly.io: one machine, one container. The container starts the local Bot API server itself
+# (deploy/start.sh) when TELEGRAM_API_ID and TELEGRAM_API_HASH are set, which is what lifts
+# Telegram's 20 MB cap on files a bot may download.
+app = "medsia-bot"
+primary_region = "fra"
+
+[build]
+
+[env]
+  DATA_DIR = "/data"
+  DAILY_JOB_LIMIT = "3"
+  MAX_RECORDING_MINUTES = "175"
+  MAX_DOWNLOAD_MB = "300"
+
+[[mounts]]
+  source = "medsia_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "1024mb"
+
+# a bot that sleeps misses messages, so it stays up
+auto_stop_machines = false
+auto_start_machines = true
+min_machines_running = 1

@@ -1,0 +1,22 @@
+# One machine, one container: the bot starts the local Bot API server itself when
+# TELEGRAM_API_ID and TELEGRAM_API_HASH are in .env (see deploy/start.sh).
+#
+#   cp .env.example .env && nano .env
+#   docker compose -f deploy/docker-compose.yml up -d --build
+services:
+  bot:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      DATA_DIR: /data
+      MAX_DOWNLOAD_MB: "300"
+      MAX_RECORDING_MINUTES: "175"
+    volumes:
+      - bot_data:/data
+
+volumes:
+  bot_data:

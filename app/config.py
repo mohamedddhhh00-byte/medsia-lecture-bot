@@ -1,0 +1,60 @@
+# -*- coding: utf-8 -*-
+"""Everything comes from the environment. Nothing secret lives in the code."""
+import os
+
+
+def _int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+class Config:
+    def __init__(self):
+        self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        self.groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+        self.data_dir = os.environ.get("DATA_DIR", "./data")
+        self.db_path = os.path.join(self.data_dir, "medsia.sqlite3")
+        self.daily_jobs = _int("DAILY_JOB_LIMIT", 3)
+        self.daily_minutes = _int("DAILY_MINUTES_LIMIT", 90)
+        self.max_minutes = _int("MAX_RECORDING_MINUTES", 175)   # 2 h 55 m
+        self.max_download_mb = _int("MAX_DOWNLOAD_MB", 300)
+        # the cloud Bot API stops a bot at 20 MB; a local Bot API server has no such limit
+        self.telegram_api = os.environ.get("TELEGRAM_API_BASE", "https://api.telegram.org").rstrip("/")
+        self.telegram_files = os.environ.get(
+            "TELEGRAM_FILES_BASE", self.telegram_api + "/file").rstrip("/")
+        self.note_engine = os.environ.get("NOTE_ENGINE", "llm").strip().lower()
+        self.transcribe_model = os.environ.get("GROQ_WHISPER_MODEL", "whisper-large-v3")
+        self.chat_model = os.environ.get("GROQ_CHAT_MODEL", "openai/gpt-oss-120b")
+        self.groq_base = os.environ.get("GROQ_BASE", "https://api.groq.com/openai/v1").rstrip("/")
+        self.chunk_seconds = _int("TRANSCRIBE_CHUNK_SECONDS", 600)
+        # a pause between note chunks keeps us under the free 10-requests-a-minute
+        self.note_pause = _int("NOTE_PAUSE_SECONDS", 30)
+        self.restore_terms = os.environ.get("RESTORE_LATIN_TERMS", "on").strip().lower() \
+            not in ("0", "off", "no", "false")
+        self.retention_hours = _int("RETENTION_HOURS", 2)
+        self.brand = os.environ.get("BRAND", "Medsia")
+        self.work_dir = os.path.join(self.data_dir, "work")
+        # the local Bot API server keeps its own copy of every file it hands us
+        self.botapi_dir = os.environ.get("BOTAPI_DIR", os.path.join(self.data_dir, "botapi"))
+        self.font_regular = os.environ.get(
+            "FONT_REGULAR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                         "assets", "NotoNaskhArabic-Regular.ttf"))
+        self.font_sans = os.environ.get(
+            "FONT_SANS", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                      "assets", "DejaVuSans.ttf"))
+        self.font_sans_bold = os.environ.get(
+            "FONT_SANS_BOLD", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                           "assets", "DejaVuSans-Bold.ttf"))
+        self.font_bold = os.environ.get(
+            "FONT_BOLD", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                      "assets", "NotoNaskhArabic-Bold.ttf"))
+
+    def check(self):
+        problems = []
+        if not self.token:
+            problems.append("TELEGRAM_BOT_TOKEN is empty")
+        if not self.groq_key:
+            problems.append("GROQ_API_KEY is empty")
+        return problems
