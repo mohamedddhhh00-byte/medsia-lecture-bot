@@ -91,7 +91,8 @@ class MedsiaBot:
         self.pending_dir = os.path.join(config.data_dir, "pending")
         self.awaiting = {}       # user_id -> the recording waiting for a choice
         self.awaiting_images = set()   # users who tapped "صور على محاضرة" and owe a lecture name
-        self.running = {}        # user_id -> True while their job runs
+        self.running = {}        # user_id -> start time while their job runs
+        self.stale_after = 20 * 60   # a job that outlives this is treated as dead
         self.cancelled = set()   # user ids that pressed /cancel
         os.makedirs(config.work_dir, exist_ok=True)
 
@@ -116,6 +117,7 @@ class MedsiaBot:
         return 0 if getattr(self.groq, "gemini", None) is not None else self.config.note_pause
 
     def handle(self, update):
+        self.clear_stale_jobs()
         if update.get("callback_query"):
             return self.on_callback(update["callback_query"])
         message = update.get("message") or update.get("edited_message")
@@ -256,7 +258,7 @@ class MedsiaBot:
                          "تمام ✅ " + M.MODE_NAMES[mode] + "\n" + M.PROGRESS_DOWNLOAD, markup=None)
             job["mode"] = mode
             job["progress_id"] = message_id
-            self.running[user_id] = True
+            self.running[user_id] = time.time()
             self.jobs.put(job)
             return
 
@@ -602,6 +604,15 @@ class MedsiaBot:
                     except OSError:
                         pass
 
+    def clear_stale_jobs(self):
+        """A restart or a hung request must not leave the user blocked forever."""
+        now = time.time()
+        for user_id, started in list(self.running.items()):
+            if now - float(started or 0) > self.stale_after:
+                self.running.pop(user_id, None)
+                log.warning("cleared a job that ran over %d minutes (user %s)",
+                            self.stale_after // 60, user_id)
+
     def sweep_forever(self):
         while not STOP.is_set():
             try:
@@ -613,6 +624,7 @@ class MedsiaBot:
     def run(self):
         threading.Thread(target=self.worker, daemon=True).start()
         threading.Thread(target=self.sweep_forever, daemon=True).start()
+        self.clear_stale_jobs()
         self.poll()
         STOP.set()
 

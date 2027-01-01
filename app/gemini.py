@@ -46,19 +46,48 @@ class Gemini:
                     time.sleep(3)
         raise last
 
-    def transcribe(self, path, workdir=None, on_progress=None, prompt=None):
+    def transcribe(self, path, workdir=None, on_progress=None, prompt=None, attempts=2):
+        last = None
+        for attempt in range(attempts):
+            try:
+                return self._transcribe_once(path, on_progress, prompt)
+            except Exception as exc:                              # noqa: BLE001
+                last = exc
+                time.sleep(4 * (attempt + 1))       # a broken pipe here is usually the network
+        raise GeminiError("gemini transcription failed after %d tries: %s" % (attempts, last))
+
+    def _transcribe_once(self, path, on_progress=None, prompt=None):
+        # Resumable upload: Google's documented path for large audio. A single raw POST
+        # dies with "EOF occurred in violation of protocol" on anything of real size.
         data = open(path, "rb").read()
-        req = urllib.request.Request(
-            "%s/../upload/v1beta/files?key=%s" % (BASE, self.key), data=data, method="POST",
-            headers={"X-Goog-Upload-Protocol": "raw", "X-Goog-Upload-Command": "upload, finalize",
-                     "Content-Type": "audio/m4a"})
-        with urllib.request.urlopen(req, timeout=600) as r:
-            uri = json.loads(r.read().decode())["file"]["uri"]
+        mime = "audio/m4a" if path.lower().endswith((".m4a", ".mp4")) else "audio/ogg"
+        if path.lower().endswith((".ogg", ".oga", ".opus")):
+            mime = "audio/ogg"
+        start_req = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/upload/v1beta/files?key=%s" % self.key,
+            data=b"", method="POST",
+            headers={"X-Goog-Upload-Protocol": "resumable",
+                     "X-Goog-Upload-Command": "start",
+                     "X-Goog-Upload-Header-Content-Length": str(len(data)),
+                     "X-Goog-Upload-Header-Content-Type": mime,
+                     "Content-Type": "application/json"})
+        with urllib.request.urlopen(start_req, timeout=120) as r:
+            session = r.headers.get("X-Goog-Upload-URL")
+        if not session:
+            raise GeminiError("no upload session from Google")
+        up = urllib.request.Request(
+            session, data=data, method="POST",
+            headers={"X-Goog-Upload-Command": "upload, finalize",
+                     "X-Goog-Upload-Offset": "0",
+                     "Content-Length": str(len(data))})
+        with urllib.request.urlopen(up, timeout=420) as r:
+            info = json.loads(r.read().decode())
+        uri = info["file"]["uri"]
         if on_progress:
             on_progress(1, 1)
         body = {"contents": [{"parts": [
             {"text": prompt or "فرّغ التسجيل حرفيًا كما هو، والمصطلحات الطبية بالإنجليزي. لا تلخص ولا تحذف."},
             {"file_data": {"mime_type": "audio/m4a", "file_uri": uri}}]}],
             "generationConfig": {"temperature": 0, "maxOutputTokens": 65536}}
-        d = self._post("%s/models/%s:generateContent?key=%s" % (BASE, self.model, self.key), body, timeout=900)
+        d = self._post("%s/models/%s:generateContent?key=%s" % (BASE, self.model, self.key), body, timeout=600)
         return "".join(p.get("text", "") for p in d["candidates"][0]["content"]["parts"]).strip()
