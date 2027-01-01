@@ -555,9 +555,10 @@ class MedsiaBot:
     def build_document(self, text, lang, audio_path=None):
         """The note: written by the model, checked against her words, never invented."""
         if lang == "en":
-            # Three big parts, not eight small ones: Gemini's free tier gives five
-            # requests a minute for the whole project, and every part is a request.
-            parts = int(os.environ.get("NOTE_CHUNK_SENTENCES", "75"))   # one request for the whole note
+            # Small parts, many of them: a long part makes the model answer past its token
+            # ceiling and the reply comes back cut in half. Eight parts on a 34-minute lecture
+            # gave 71 checked points; three gave 40.
+            parts = int(os.environ.get("NOTE_CHUNK_SENTENCES", "40"))
             document, dropped = note_en.build(text, self.groq, pause=self.pause,
                                               log=log.info, lang="en", chunk_sentences=parts)
             if document is not None:
