@@ -24,6 +24,20 @@ If you would rather not do that, the bot still works on the cloud API with `MAX_
 students would have to send a voice note or a compressed file under 20 MB. That is the only
 alternative, and it is worse for a 3-hour lecture.
 
+## What it costs
+
+Fly.io, one always-on machine, Frankfurt, checked on 1 Jan 2027 from
+<https://fly.io/docs/about/pricing/>:
+
+| Item | Monthly |
+| --- | --- |
+| `shared-cpu-1x`, 1 GB RAM, running continuously | $7.73 |
+| 3 GB volume for recordings and the Bot API server's files | $0.45 |
+| **Total** | **about $8.2 (≈ 440 EGP)** |
+
+A 512 MB machine is $4.14 with the same volume, but WeasyPrint and the Bot API server together
+are not comfortable in 512 MB. 1 GB is the size this was built for.
+
 ## What the machine needs
 
 - 1 GB RAM is comfortable: WeasyPrint (the PDF) and the Bot API server are the heavy parts.

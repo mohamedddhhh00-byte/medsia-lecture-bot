@@ -30,8 +30,12 @@ def esc(t):
 
 
 def with_terms(t):
-    """Arabic sentence with the English terms in bold."""
-    return LATIN.sub(lambda m: "<b>%s</b>" % m.group(1), esc(t))
+    """Arabic sentence with the English terms in bold, and the space beside them kept.
+
+    A Latin run inside an Arabic line has to be isolated: without it the renderer drops the
+    space between the two scripts ("عنديtwo ovaries") and the line reads wrong.
+    """
+    return LATIN.sub(lambda m: '<b class="en" dir="ltr">%s</b>' % m.group(1), esc(t))
 
 
 def clock(seconds):
@@ -70,6 +74,7 @@ body { font-family: 'Naskh'; font-size: 10.6pt; color: %(ink)s; line-height: 1.8
        direction: %(dir)s; text-align: %(align)s; }
 body.en { font-family: 'Sans'; font-size: 10pt; line-height: 1.6; }
 b { font-family: 'Sans'; font-weight: bold; font-size: 9.4pt; color: %(ink)s; }
+b.en { unicode-bidi: isolate; direction: ltr; }
 
 .masthead { background: %(accent)s; color: #FFFFFF; padding: 13pt 14pt 11pt 14pt; }
 .masthead .brand { font-family: 'Sans'; font-size: 8pt; letter-spacing: 1.6pt;

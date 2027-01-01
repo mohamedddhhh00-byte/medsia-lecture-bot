@@ -26,6 +26,20 @@ recording ─▶ "وصل الريكورد. تحب تطلع منه إيه؟" ─�
 - Limits: 300 MB per file, 2 h 55 m per recording, a daily cap per student.
 - A recording over 20 MB needs the local Bot API server; see **DEPLOY.md**.
 
+## Deploy it (five lines)
+
+```bash
+git clone https://github.com/mohamedddhhh00-byte/medsia-lecture-bot && cd medsia-lecture-bot
+cp .env.example .env     # token, Groq key, api_id + api_hash
+docker compose -f deploy/docker-compose.yml up -d --build
+docker compose -f deploy/docker-compose.yml logs -f bot   # until it says "listening"
+# then open the bot on Telegram, press Start, send a recording, choose one of the three buttons
+```
+
+Any Docker host with a persistent disk works (1 GB RAM, 3 GB disk, always on). The container starts
+the local Bot API server itself, which is what lets it take a 300 MB recording; without api_id and
+api_hash it falls back to the cloud API's 20 MB. Details and the Fly.io variant: **DEPLOY.md**.
+
 ## Run it
 
 ```bash

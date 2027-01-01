@@ -17,7 +17,7 @@ primary_region = "fra"
   destination = "/data"
 
 [[vm]]
-  size = "shared-cpu-2x"
+  size = "shared-cpu-1x"
   memory = "1024mb"
 
 # a bot that sleeps misses messages, so it stays up
