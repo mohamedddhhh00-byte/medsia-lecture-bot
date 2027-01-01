@@ -86,4 +86,4 @@ def register(bot, url, secret=None):
               "allowed_updates": ["message", "callback_query"]}
     if secret:
         params["secret_token"] = secret
-    return bot.tg.call("setWebhook", params)
+    return bot.tg._call("setWebhook", params)
