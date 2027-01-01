@@ -288,7 +288,8 @@ def build(text, groq, pause=30, log=None, chunk_sentences=45, lang="en"):
             continue
         blocks = _parse(raw, "blocks")
         if not blocks:
-            log("note: part %d came back empty" % number)
+            log("note: part %d came back empty; model said: %r"
+                % (number, (raw or "")[:300]))
         else:
             items.extend(_tidy(_flat_blocks(blocks), log))
         if pause:

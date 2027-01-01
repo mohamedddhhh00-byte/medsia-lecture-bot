@@ -51,13 +51,39 @@ class Gemini:
                 "contents": [{"parts": [{"text": user}]}],
                 "generationConfig": {"temperature": 0.1, "maxOutputTokens": max_tokens,
                                      "responseMimeType": "application/json"}}
+        return self._ask(body, attempts)
+
+    def _ask(self, body, attempts=3):
+        """Ask once; an answer with no text is asked again with the thinking budget switched off.
+
+        Gemini 3 thinks before it answers, and the thinking is billed against maxOutputTokens:
+        on a long note the budget runs out before the first word and the candidate comes back
+        with no parts at all. The second ask is the same request with thinking turned off.
+        """
         last = None
         for model in (self.model, self.fallback):
             for attempt in range(attempts):
                 try:
                     d = self._post("%s/models/%s:generateContent?key=%s" % (BASE, model, self.key), body)
-                    parts = d["candidates"][0]["content"]["parts"]
-                    return "".join(p.get("text", "") for p in parts)
+                    candidate = (d.get("candidates") or [{}])[0]
+                    parts = (candidate.get("content") or {}).get("parts") or []
+                    text = "".join(p.get("text", "") for p in parts)
+                    if text.strip():
+                        return text
+                    reason = candidate.get("finishReason")
+                    last = GeminiError("gemini empty answer (%s)" % reason)
+                    quiet = json.loads(json.dumps(body))
+                    quiet.setdefault("generationConfig", {})["thinkingConfig"] = {"thinkingBudget": 0}
+                    try:
+                        d = self._post("%s/models/%s:generateContent?key=%s" % (BASE, model, self.key), quiet)
+                        candidate = (d.get("candidates") or [{}])[0]
+                        parts = (candidate.get("content") or {}).get("parts") or []
+                        text = "".join(p.get("text", "") for p in parts)
+                        if text.strip():
+                            return text
+                    except urllib.error.HTTPError:
+                        pass
+                    continue
                 except urllib.error.HTTPError as e:
                     text = e.read().decode("utf-8", "replace")
                     last = GeminiError("gemini %s %s" % (e.code, text[:200]), status=e.code)
