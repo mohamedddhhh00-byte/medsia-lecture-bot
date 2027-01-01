@@ -17,7 +17,7 @@ import time
 import uuid
 
 from app import doc as docmod, webhook
-from app import engine as enginemod, figures, library, messages_ar as M, note_en, note_flow
+from app import audio as audiomod, engine as enginemod, figures, library, messages_ar as M, note_en, note_flow
 from app.config import Config
 from app.groq import Groq, GroqError, duration_of, ffmpeg_bin
 from app.limits import Limiter
@@ -407,6 +407,9 @@ class MedsiaBot:
                 self.tg.edit(chat_id, progress_id, M.TOO_LONG.format(minutes=self.config.max_minutes))
                 return
 
+            self.step(chat_id, progress_id, M.STAGES)
+            self.step(chat_id, progress_id, M.PROGRESS_CLEAN)
+            cleaned = audiomod.clean(audio, os.path.join(folder, "clean.m4a"), log=log.info)
             self.step(chat_id, progress_id, M.PROGRESS_START.format(minutes=int((seconds or 0) / 60)))
 
             def on_progress(part, total):
@@ -415,7 +418,7 @@ class MedsiaBot:
                 else:
                     self.tg.typing(chat_id)
 
-            text = self.groq.transcribe(audio, folder, chunk_seconds=self.config.chunk_seconds,
+            text = self.groq.transcribe(cleaned, folder, chunk_seconds=self.config.chunk_seconds,
                                         on_progress=on_progress)
             if self.config.restore_terms:
                 text = apply_terms(text)      # "الأوفري" comes back as "ovary"
