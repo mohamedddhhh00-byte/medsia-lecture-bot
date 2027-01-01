@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: medsia-lecture-bot
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TELEGRAM_API_ID
+        sync: false
+      - key: TELEGRAM_API_HASH
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: BOT_BRAND
+        value: Medsia
