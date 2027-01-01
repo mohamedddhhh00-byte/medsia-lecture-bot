@@ -117,7 +117,7 @@ class MedsiaBot:
         # Gemini's free tier allows five requests a minute for the whole project, so the
         # note's parts have to be paced; without this the later parts come back 429.
         if getattr(self.groq, "gemini", None) is not None:
-            return int(os.environ.get("GEMINI_PAUSE_SECONDS", "12"))
+            return int(os.environ.get("GEMINI_PAUSE_SECONDS", "15"))
         return self.config.note_pause
 
     def handle(self, update):
@@ -555,8 +555,11 @@ class MedsiaBot:
     def build_document(self, text, lang, audio_path=None):
         """The note: written by the model, checked against her words, never invented."""
         if lang == "en":
+            # Three big parts, not eight small ones: Gemini's free tier gives five
+            # requests a minute for the whole project, and every part is a request.
+            parts = int(os.environ.get("NOTE_CHUNK_SENTENCES", "150"))
             document, dropped = note_en.build(text, self.groq, pause=self.pause,
-                                              log=log.info, lang="en")
+                                              log=log.info, lang="en", chunk_sentences=parts)
             if document is not None:
                 log.info("english note: %d blocks kept, %d dropped", document.kept,
                          document.dropped)
