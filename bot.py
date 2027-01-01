@@ -92,7 +92,7 @@ class MedsiaBot:
         self.awaiting = {}       # user_id -> the recording waiting for a choice
         self.awaiting_images = set()   # users who tapped "صور على محاضرة" and owe a lecture name
         self.running = {}        # user_id -> start time while their job runs
-        self.stale_after = 20 * 60   # a job that outlives this is treated as dead
+        self.stale_after = 10 * 60   # a job that outlives this is treated as dead
         self.cancelled = set()   # user ids that pressed /cancel
         os.makedirs(config.work_dir, exist_ok=True)
 
@@ -343,7 +343,11 @@ class MedsiaBot:
             self.awaiting.pop(user_id, None)
             return self.tg.send(chat_id, M.CANCELLED, reply_to=reply_to, markup=M.MENU)
         if user_id in self.running:
+            # Free him immediately. The worker may still be inside a long network call and
+            # only notices `cancelled` at its next checkpoint; leaving the flag alone made
+            # the bot answer "you already have a job" for minutes after he pressed Cancel.
             self.cancelled.add(user_id)
+            self.running.pop(user_id, None)
             return self.tg.send(chat_id, M.CANCELLED, reply_to=reply_to, markup=M.MENU)
         self.tg.send(chat_id, M.NOTHING_TO_CANCEL, reply_to=reply_to, markup=M.MENU)
 
