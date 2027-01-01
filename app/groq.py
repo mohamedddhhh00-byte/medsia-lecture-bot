@@ -94,6 +94,8 @@ class Groq:
             req = urllib.request.Request(
                 self.base + "/audio/transcriptions", data=body, method="POST",
                 headers={"Authorization": "Bearer " + self.key,
+                         "User-Agent": "medsia-bot/1.0",
+                         "Accept": "application/json",
                          "Content-Type": "multipart/form-data; boundary=%s" % boundary})
             try:
                 with urllib.request.urlopen(req, timeout=1800) as r:
@@ -125,6 +127,7 @@ class Groq:
         payload = json.dumps({
             "model": self.chat_model, "temperature": 0.1, "max_tokens": max_tokens,
             "response_format": {"type": "json_object"},
+            **({"reasoning_effort": "low"} if "gpt-oss" in self.chat_model else {}),
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}],
         }).encode()
@@ -132,7 +135,8 @@ class Groq:
             req = urllib.request.Request(
                 self.base + "/chat/completions", data=payload, method="POST",
                 headers={"Authorization": "Bearer " + self.key,
-                         "Content-Type": "application/json"})
+                         "User-Agent": "medsia-bot/1.0",
+                "Content-Type": "application/json"})
             try:
                 with urllib.request.urlopen(req, timeout=180) as r:
                     data = json.loads(r.read().decode())
