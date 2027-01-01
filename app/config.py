@@ -14,7 +14,12 @@ class Config:
     def __init__(self):
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         self.groq_key = os.environ.get("GROQ_API_KEY", "").strip()
-        self.gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        # One key per project on the free tier, each with its own daily quota (20 requests a
+        # day measured). GEMINI_API_KEYS takes a comma-separated list and the engine rotates
+        # through them when one runs out; GEMINI_API_KEY alone still works.
+        keys = os.environ.get("GEMINI_API_KEYS", "") or os.environ.get("GEMINI_API_KEY", "")
+        self.gemini_keys = [k.strip() for k in keys.split(",") if k.strip()]
+        self.gemini_key = self.gemini_keys[0] if self.gemini_keys else ""
         self.gemini_model = os.environ.get("GEMINI_MODEL", "gemini-3-flash-preview")
         self.data_dir = os.environ.get("DATA_DIR", "./data")
         self.db_path = os.path.join(self.data_dir, "medsia.sqlite3")

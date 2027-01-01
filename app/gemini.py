@@ -12,10 +12,33 @@ class GeminiError(Exception):
 
 
 class Gemini:
+    """Gemini with one or more keys. When a key's quota is gone (429) the next key takes over.
+
+    Each Google project has its own free daily quota, so a list of keys is a list of quotas.
+    A key that came back 429 is remembered and skipped for the rest of the run instead of
+    costing another request every call.
+    """
+
     def __init__(self, api_key, model="gemini-3-flash-preview", fallback="gemini-flash-latest"):
-        self.key = api_key
+        keys = api_key if isinstance(api_key, (list, tuple)) else [api_key]
+        self.keys = [k.strip() for k in keys if k and k.strip()]
+        self.spent = set()
+        self.key = self.keys[0] if self.keys else ""
         self.model = model
         self.fallback = fallback
+
+    def _rotate(self):
+        """Move to the next key that has not answered 429 yet. False when none is left."""
+        for key in self.keys:
+            if key in self.spent or key == self.key:
+                continue
+            self.key = key
+            return True
+        return False
+
+    @property
+    def key_count(self):
+        return len(self.keys)
 
     def _post(self, url, body, timeout=300):
         req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
@@ -38,7 +61,12 @@ class Gemini:
                 except urllib.error.HTTPError as e:
                     text = e.read().decode("utf-8", "replace")
                     last = GeminiError("gemini %s %s" % (e.code, text[:200]), status=e.code)
-                    if e.code in (429, 503):
+                    if e.code == 429:
+                        self.spent.add(self.key)
+                        if self._rotate():
+                            continue          # another project's quota, no waiting needed
+                        time.sleep(6 * (attempt + 1)); continue
+                    if e.code == 503:
                         time.sleep(6 * (attempt + 1)); continue
                     break
                 except Exception as e:                                    # noqa: BLE001
@@ -48,12 +76,16 @@ class Gemini:
 
     def transcribe(self, path, workdir=None, on_progress=None, prompt=None, attempts=2):
         last = None
-        for attempt in range(attempts):
+        for attempt in range(attempts + self.key_count):
             try:
                 return self._transcribe_once(path, on_progress, prompt)
             except Exception as exc:                              # noqa: BLE001
                 last = exc
-                time.sleep(4 * (attempt + 1))       # a broken pipe here is usually the network
+                if getattr(exc, "status", None) == 429:
+                    self.spent.add(self.key)
+                    if self._rotate():
+                        continue                  # the next project still has quota today
+                time.sleep(4 * (attempt + 1))     # a broken pipe here is usually the network
         raise GeminiError("gemini transcription failed after %d tries: %s" % (attempts, last))
 
     def _transcribe_once(self, path, on_progress=None, prompt=None):

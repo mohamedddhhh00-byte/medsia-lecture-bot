@@ -26,8 +26,10 @@ class Engine:
         self.log = log_ or log
         self.gemini = None
         self.groq = None
-        if getattr(config, "gemini_key", ""):
-            self.gemini = Gemini(config.gemini_key, model=getattr(config, "gemini_model", "gemini-3-flash-preview"))
+        gemini_keys = getattr(config, "gemini_keys", None) or [getattr(config, "gemini_key", "")]
+        gemini_keys = [k for k in gemini_keys if k]
+        if gemini_keys:
+            self.gemini = Gemini(gemini_keys, model=getattr(config, "gemini_model", "gemini-3-flash-preview"))
         if getattr(config, "groq_key", ""):
             self.groq = Groq(config.groq_key, base=config.groq_base,
                              whisper_model=config.transcribe_model, chat_model=config.chat_model)
@@ -41,7 +43,7 @@ class Engine:
                                                   prompt=TRANSCRIBE_PROMPT)
                 except Exception as exc:                        # noqa: BLE001
                     quota = getattr(exc, "status", None) == 429 or "429" in str(exc)
-                    if quota and attempt == 0:
+                    if quota and attempt == 0 and getattr(self.gemini, "key_count", 1) == 1:
                         # Five requests a minute for the whole project: wait out the minute
                         # rather than dropping to the weaker engine for the whole lecture.
                         self.log.info("gemini quota is spent; waiting a minute and trying again")
