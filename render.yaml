@@ -2,6 +2,7 @@ services:
   - type: web
     name: medsia-lecture-bot
     runtime: docker
+    dockerfilePath: ./Dockerfile.render
     plan: free
     region: frankfurt
     healthCheckPath: /health
