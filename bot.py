@@ -16,7 +16,7 @@ import threading
 import time
 import uuid
 
-from app import doc as docmod
+from app import doc as docmod, webhook
 from app import figures, library, messages_ar as M, note_en, note_flow
 from app.config import Config
 from app.groq import Groq, GroqError, duration_of, ffmpeg_bin
@@ -617,11 +617,29 @@ def main():
     if not ffmpeg_bin():
         log.warning("ffmpeg is not installed: long recordings cannot be split")
     bot = MedsiaBot(config)
+    signal.signal(signal.SIGTERM, lambda *_: STOP.set())
+    signal.signal(signal.SIGINT, lambda *_: STOP.set())
+
+    url = webhook.public_url()
+    if url:
+        secret = os.environ.get("WEBHOOK_SECRET", "")
+        door = webhook.serve(bot, secret=secret)
+        if door:
+            log.info("webhook door open on port %s", door.server_address[1])
+        threading.Thread(target=bot.worker, daemon=True).start()
+        threading.Thread(target=bot.sweep_forever, daemon=True).start()
+        try:
+            webhook.register(bot, url, secret=secret)
+            log.info("webhook registered at %s", url)
+        except Exception:                                   # noqa: BLE001
+            log.exception("could not register the webhook")
+        while not STOP.is_set():
+            STOP.wait(5)
+        return 0
+
     door = health.serve(status={"status": "ok", "bot": config.brand})
     if door:
         log.info("health door open on port %s", door.server_address[1])
-    signal.signal(signal.SIGTERM, lambda *_: STOP.set())
-    signal.signal(signal.SIGINT, lambda *_: STOP.set())
     bot.run()
     return 0
 
