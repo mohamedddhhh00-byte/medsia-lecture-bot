@@ -47,10 +47,14 @@ class Gemini:
             return json.loads(r.read().decode())
 
     def chat_json(self, system, user, attempts=3, max_tokens=8000):
+        # Gemini 3 spends maxOutputTokens on thinking before it writes a word, and a long note
+        # then comes back cut in half. Thinking is switched off for this kind of structured
+        # answer, and the ceiling is the model's own maximum so a big note fits.
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"parts": [{"text": user}]}],
-                "generationConfig": {"temperature": 0.1, "maxOutputTokens": max_tokens,
-                                     "responseMimeType": "application/json"}}
+                "generationConfig": {"temperature": 0.1, "maxOutputTokens": max(max_tokens, 65536),
+                                     "responseMimeType": "application/json",
+                                     "thinkingConfig": {"thinkingBudget": 0}}}
         return self._ask(body, attempts)
 
     def _ask(self, body, attempts=3):

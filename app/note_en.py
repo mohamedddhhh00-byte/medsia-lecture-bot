@@ -287,7 +287,24 @@ def build(text, groq, pause=30, log=None, chunk_sentences=45, lang="en"):
                 time.sleep(pause)
             continue
         blocks = _parse(raw, "blocks")
-        if not blocks:
+        if not blocks and len(chunk) > 12:
+            # A reply cut off mid-JSON is the usual cause. Ask again in two smaller halves,
+            # which keeps each answer well inside the ceiling.
+            log("note: part %d unreadable (%r); asking again in halves"
+                % (number, (raw or "")[:200]))
+            half = len(chunk) // 2
+            for piece in (chunk[:half], chunk[half:]):
+                try:
+                    again = groq.chat_json(system, ASK % (_numbered(piece), SCHEMA), max_tokens=4000)
+                except Exception as exc:                    # noqa: BLE001
+                    log("note: half failed (%s)" % exc)
+                    continue
+                got = _parse(again, "blocks")
+                if got:
+                    items.extend(_tidy(_flat_blocks(got), log))
+                else:
+                    log("note: half still unreadable: %r" % (again or "")[:200])
+        elif not blocks:
             log("note: part %d came back empty; model said: %r"
                 % (number, (raw or "")[:300]))
         else:
