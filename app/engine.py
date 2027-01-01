@@ -59,7 +59,7 @@ class Engine:
         if self.gemini is not None:
             try:
                 return self.gemini.chat_json(system, user, attempts=attempts,
-                                             max_tokens=max(max_tokens, 8000))
+                                             max_tokens=max(max_tokens, 32000))   # a whole note in one answer
             except Exception as exc:                            # noqa: BLE001
                 self.log.warning("gemini writing failed (%s); falling back to groq", exc)
         if self.groq is None:

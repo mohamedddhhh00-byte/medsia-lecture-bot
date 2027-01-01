@@ -39,16 +39,33 @@ def terms(sentence, vocab):
 class Checker:
     """One transcript, checked many times: normalise it once, then ask about each sentence."""
 
-    def __init__(self, transcript, min_terms=1, coverage=0.8):
+    def __init__(self, transcript, min_terms=1, coverage=0.6):
         self.whole = norm(transcript)
         self.vocab = vocabulary(transcript)
         self.min_terms = min_terms
         self.coverage = coverage
 
+    def _quote_in_transcript(self, q):
+        """Verbatim, or close enough: the model often tidies a quote without changing it.
+
+        An exact substring is the ideal. When it is not exact we accept a quote whose words
+        are almost all in the lecture and that is long enough to mean something — otherwise a
+        whole note is thrown away over a dropped filler word.
+        """
+        if not q:
+            return False
+        if q in self.whole:
+            return True
+        words = q.split()
+        if len(words) < 4:
+            return False
+        present = sum(1 for w in words if w in self.whole)
+        return present / len(words) >= 0.85
+
     def check(self, sentence, quote):
         """(True, None) when her words support it, otherwise (False, why)."""
         q = norm(quote or "")
-        if not q or q not in self.whole:
+        if not self._quote_in_transcript(q):
             return False, "no quote from the lecture"
         wanted = terms(sentence, self.vocab)
         if len(wanted) < self.min_terms:

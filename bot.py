@@ -557,7 +557,7 @@ class MedsiaBot:
         if lang == "en":
             # Three big parts, not eight small ones: Gemini's free tier gives five
             # requests a minute for the whole project, and every part is a request.
-            parts = int(os.environ.get("NOTE_CHUNK_SENTENCES", "150"))
+            parts = int(os.environ.get("NOTE_CHUNK_SENTENCES", "75"))   # one request for the whole note
             document, dropped = note_en.build(text, self.groq, pause=self.pause,
                                               log=log.info, lang="en", chunk_sentences=parts)
             if document is not None:
