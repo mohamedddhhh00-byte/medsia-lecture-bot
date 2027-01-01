@@ -21,6 +21,7 @@ from app import figures, library, messages_ar as M, note_en, note_flow
 from app.config import Config
 from app.groq import Groq, GroqError, duration_of, ffmpeg_bin
 from app.limits import Limiter
+from app import health
 from app.render_doc import images_pdf, note_pdf, questions_pdf, verbatim_pdf
 from app.store import Store
 from app.terms import apply_terms
@@ -606,6 +607,9 @@ def main():
     if not ffmpeg_bin():
         log.warning("ffmpeg is not installed: long recordings cannot be split")
     bot = MedsiaBot(config)
+    door = health.serve(status={"status": "ok", "bot": config.brand})
+    if door:
+        log.info("health door open on port %s", door.server_address[1])
     signal.signal(signal.SIGTERM, lambda *_: STOP.set())
     signal.signal(signal.SIGINT, lambda *_: STOP.set())
     bot.run()

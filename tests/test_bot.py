@@ -739,6 +739,20 @@ class RenderTest(unittest.TestCase):
             for mark in marks:
                 self.assertIn(mark, text, "%s lost %r" % (os.path.basename(path), mark))
 
+    def test_the_health_door_answers_the_host(self):
+        import urllib.request
+        from app import health
+        door = health.serve(port=0, status={"status": "ok"})
+        self.assertIsNotNone(door)
+        try:
+            port = door.server_address[1]
+            with urllib.request.urlopen("http://127.0.0.1:%d/health" % port, timeout=5) as answer:
+                self.assertEqual(200, answer.status)
+                self.assertIn("ok", answer.read().decode())
+        finally:
+            door.shutdown()
+        self.assertIsNone(health.serve(status={}) if not os.environ.get("PORT") else None)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
