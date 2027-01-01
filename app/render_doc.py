@@ -6,8 +6,9 @@ titles, Inter for the Latin text, Noto Naskh for the Arabic. The structure follo
 student approved (numbered sections, sub-topic pills, ❖ sub-headings, IMPORTANT and MCQ boxes,
 tables, figures), but the colours, the marks and the footer are Medsia's, not anyone else's.
 
-Three documents come out of here: the medical note, the questions, the verbatim transcript, and a
-fourth for the pictures of a lecture.
+Four documents come out of here: the medical note, the questions, the verbatim transcript, and the
+pictures of a lecture. The shape of all four is frozen: Mohamed approved it on 1 January 2027 and
+it changes only when he asks. DESIGN.md holds the spec and docs/samples/ holds the approved pages.
 """
 import html
 import os

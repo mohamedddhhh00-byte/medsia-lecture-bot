@@ -713,6 +713,32 @@ class RenderTest(unittest.TestCase):
         for wanted in ("34:10", "1,301"):
             self.assertIn(wanted, text)
 
+    def test_the_frozen_template_is_still_the_frozen_template(self):
+        """The look Mohamed approved on 1 January 2027: banner, footer, strip, her words."""
+        import pymupdf
+        from app.doc import Document
+        from app.render_doc import note_pdf, questions_pdf, verbatim_pdf
+        folder = tempfile.mkdtemp()
+        document = Document(title="Lecture")
+        document.add("Chapter one", "A topic",
+                     {"kind": "bullet", "text": "The ovary sits in the fossa."})
+        note = os.path.join(folder, "n.pdf")
+        note_pdf(document, note, ["34:10 min"], fonts=FONTS)
+        questions = os.path.join(folder, "q.pdf")
+        questions_pdf([{"q": "Where does the ovary sit?", "points": ["In the **ovarian fossa**"],
+                        "quote": "قاعد في ovarian fossa"}], questions, title="Q", fonts=FONTS)
+        verbatim = os.path.join(folder, "v.pdf")
+        verbatim_pdf(TRANSCRIPT, 2050, verbatim, title="V", fonts=FONTS,
+                     meta=["تفريغ حرفي", "المدة 34:10", "1,301 كلمة"])
+        for path, marks in ((note, ("M E D S I A", "01", "❖")),      # the footer is letterspaced
+                            (questions, ("M E D S I A", "Important Exam Questions", "Q1:",
+                                         "Answer")),
+                            (verbatim, ("M E D S I A", "34:10", "1,301"))):
+            doc = pymupdf.open(path)
+            text = "".join(doc[i].get_text() for i in range(doc.page_count))
+            for mark in marks:
+                self.assertIn(mark, text, "%s lost %r" % (os.path.basename(path), mark))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
