@@ -7,6 +7,7 @@ not care which one answered — but every fallback is logged, because a silent d
 would show up as a worse PDF with no explanation.
 """
 import logging
+import time
 
 from app.gemini import Gemini, GeminiError
 from app.groq import Groq, GroqError
@@ -34,11 +35,20 @@ class Engine:
     # -- transcription ---------------------------------------------------
     def transcribe(self, path, workdir, chunk_seconds=None, on_progress=None):
         if self.gemini is not None:
-            try:
-                return self.gemini.transcribe(path, workdir, on_progress=on_progress,
-                                              prompt=TRANSCRIBE_PROMPT)
-            except Exception as exc:                            # noqa: BLE001
-                self.log.warning("gemini transcription failed (%s); falling back to groq", exc)
+            for attempt in range(2):
+                try:
+                    return self.gemini.transcribe(path, workdir, on_progress=on_progress,
+                                                  prompt=TRANSCRIBE_PROMPT)
+                except Exception as exc:                        # noqa: BLE001
+                    quota = getattr(exc, "status", None) == 429 or "429" in str(exc)
+                    if quota and attempt == 0:
+                        # Five requests a minute for the whole project: wait out the minute
+                        # rather than dropping to the weaker engine for the whole lecture.
+                        self.log.info("gemini quota is spent; waiting a minute and trying again")
+                        time.sleep(65)
+                        continue
+                    self.log.warning("gemini transcription failed (%s); falling back to groq", exc)
+                    break
         if self.groq is None:
             raise GeminiError("no engine could transcribe: Gemini failed and there is no Groq key")
         return self.groq.transcribe(path, workdir, chunk_seconds=chunk_seconds or 600,
