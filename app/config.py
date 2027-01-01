@@ -38,6 +38,10 @@ class Config:
         self.work_dir = os.path.join(self.data_dir, "work")
         # the local Bot API server keeps its own copy of every file it hands us
         self.botapi_dir = os.environ.get("BOTAPI_DIR", os.path.join(self.data_dir, "botapi"))
+        # the college books the site already has (pictures for "صور على محاضرة")
+        self.supabase_url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+        self.supabase_key = os.environ.get("SUPABASE_SERVICE_KEY", "").strip()
+        self.book_cache = os.environ.get("BOOK_CACHE_DIR", os.path.join(self.data_dir, "books"))
         self.font_regular = os.environ.get(
             "FONT_REGULAR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                          "assets", "NotoNaskhArabic-Regular.ttf"))
@@ -47,6 +51,13 @@ class Config:
         self.font_sans_bold = os.environ.get(
             "FONT_SANS_BOLD", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                            "assets", "DejaVuSans-Bold.ttf"))
+        assets = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+        self.font_inter = os.environ.get("FONT_INTER", os.path.join(assets, "Inter.woff2"))
+        self.font_serif = os.environ.get("FONT_SERIF", os.path.join(assets, "SourceSerif4.woff2"))
+        self.font_naskh = os.environ.get("FONT_NASKH", os.path.join(assets, "NotoNaskhArabic.woff2"))
+        self.font_naskh_bold = os.environ.get("FONT_NASKH_BOLD",
+                                             os.path.join(assets, "NotoNaskhArabic-Bold.ttf"))
+        self.logo = os.environ.get("LOGO", os.path.join(assets, "medsia-logo.png"))
         self.font_bold = os.environ.get(
             "FONT_BOLD", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                       "assets", "NotoNaskhArabic-Bold.ttf"))

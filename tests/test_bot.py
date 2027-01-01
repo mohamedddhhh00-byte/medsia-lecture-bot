@@ -24,7 +24,11 @@ FONT_R = os.path.join(ROOT, "assets", "NotoNaskhArabic-Regular.ttf")
 FONT_B = os.path.join(ROOT, "assets", "NotoNaskhArabic-Bold.ttf")
 FONT_S = os.path.join(ROOT, "assets", "DejaVuSans.ttf")
 FONT_SB = os.path.join(ROOT, "assets", "DejaVuSans-Bold.ttf")
-FONTS = {"arabic": FONT_R, "sans": FONT_S, "sans_bold": FONT_SB}
+FONTS = {"inter": os.path.join(ROOT, "assets", "Inter.woff2"),
+         "serif": os.path.join(ROOT, "assets", "SourceSerif4.woff2"),
+         "naskh": os.path.join(ROOT, "assets", "NotoNaskhArabic.woff2"),
+         "naskh_bold": os.path.join(ROOT, "assets", "NotoNaskhArabic-Bold.ttf")}
+LOGO = os.path.join(ROOT, "assets", "medsia-logo.png")
 
 # sentences of the fixture, quoted the way the model must quote them
 Q_OVARY = "الـ ovary ده organ صغير شكله زي اللوزة، موجود في الـ pelvis على جنب الـ uterus."
@@ -483,6 +487,162 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual(dropped, [])
 
 
+class PicturesTest(unittest.TestCase):
+    """صور على محاضرة: a lecture name in, a pictures PDF out."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="medsia-pics-")
+        os.environ["TELEGRAM_BOT_TOKEN"] = "1:x"
+        os.environ["GROQ_API_KEY"] = "g"
+        os.environ["DATA_DIR"] = self.dir
+        self.config = Config()
+        self.bot = botmod.MedsiaBot(self.config)
+        self.tg = FakeTelegram()
+        self.bot.tg = self.tg
+        self.rendered = []
+        self._images_pdf = botmod.images_pdf
+
+        def fake_images(title, sections, out_path, **kw):
+            self.rendered.append((title, sections))
+            with open(out_path, "wb") as handle:
+                handle.write(b"%PDF-1.4 fake")
+            return 2
+
+        botmod.images_pdf = fake_images
+        self.figure = os.path.join(self.dir, "fig.png")
+        from PIL import Image
+        Image.new("RGB", (500, 400), (200, 210, 205)).save(self.figure)
+
+    def tearDown(self):
+        botmod.images_pdf = self._images_pdf
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _with_library(self, sections):
+        class FakeBooks:
+            ready = True
+
+            def __init__(self, *a, **k):
+                pass
+
+            def figures(self, name, folder, limit=14):
+                return sections
+
+        botmod.library.Books = FakeBooks
+
+    def test_the_menu_asks_for_a_lecture_name(self):
+        self.bot.handle({"update_id": 1, "message": {"message_id": 1, "chat": {"id": 42},
+                                                     "from": {"id": 42},
+                                                     "text": M.MENU_IMAGES}})
+        self.assertEqual(self.tg.sent[-1]["text"], M.IMAGES_NAME)
+
+    def test_a_lecture_name_comes_back_as_pictures(self):
+        sections = [{"number": "01", "title": "Anatomy and Histology",
+                     "groups": [{"title": "Gross Anatomy",
+                                 "figures": [{"path": self.figure,
+                                              "caption": "Location of the adrenal glands"}]}]}]
+        self._with_library(sections)
+        self.bot.handle({"update_id": 1, "message": {"message_id": 1, "chat": {"id": 42},
+                                                     "from": {"id": 42},
+                                                     "text": M.MENU_IMAGES}})
+        self.bot.handle({"update_id": 2, "message": {"message_id": 2, "chat": {"id": 42},
+                                                     "from": {"id": 42},
+                                                     "text": "Adrenal gland"}})
+        self.assertEqual(len(self.tg.docs), 1)
+        self.assertEqual(self.rendered[0][0], "Adrenal gland")
+        self.assertIn("صورة", self.tg.edits[-1] + self.tg.docs[0]["caption"])
+
+    def test_an_unknown_lecture_is_named_back_to_him(self):
+        self._with_library([])
+        self.bot.handle({"update_id": 1, "message": {"message_id": 1, "chat": {"id": 42},
+                                                     "from": {"id": 42},
+                                                     "text": M.MENU_IMAGES}})
+        self.bot.handle({"update_id": 2, "message": {"message_id": 2, "chat": {"id": 42},
+                                                     "from": {"id": 42}, "text": "Nonsense"}})
+        self.assertEqual(self.tg.docs, [])
+        self.assertIn("Nonsense", self.tg.edits[-1])
+
+    def test_without_the_library_he_is_told_so(self):
+        class NoBooks:
+            ready = False
+
+            def __init__(self, *a, **k):
+                pass
+
+        botmod.library.Books = NoBooks
+        self.bot.handle({"update_id": 1, "message": {"message_id": 1, "chat": {"id": 42},
+                                                     "from": {"id": 42},
+                                                     "text": M.MENU_IMAGES}})
+        self.bot.handle({"update_id": 2, "message": {"message_id": 2, "chat": {"id": 42},
+                                                     "from": {"id": 42}, "text": "The ovary"}})
+        self.assertEqual(self.tg.docs, [])
+        self.assertIn("مكتبة الكتب", self.tg.edits[-1])
+
+
+class LibraryTest(unittest.TestCase):
+    def test_the_best_title_wins(self):
+        from app import library
+        rows = [{"module_slug": "genitourinary", "subject": "Anatomy", "title": "The ovary",
+                 "page_from": 10, "page_to": 14},
+                {"module_slug": "genitourinary", "subject": "Histology",
+                 "title": "Ovary and ovarian cycle", "page_from": 2, "page_to": 6},
+                {"module_slug": "respiratory", "subject": "Anatomy", "title": "The pleura",
+                 "page_from": 3, "page_to": 9}]
+
+        class Fake(library.Books):
+            def _rest(self, table, query):
+                return rows
+
+        books = Fake("https://x.supabase.co", "k", tempfile.mkdtemp())
+        found = books.find("the ovary")
+        self.assertEqual(found[0]["title"], "The ovary")
+        self.assertTrue(all("pleura" not in row["title"] for row in found))
+
+    def test_a_figure_comes_out_with_the_caption_under_it(self):
+        from app import library
+        sample = os.path.join("/downloads", "Adrenal gland - Pictures-f34ef148.pdf")
+        if not os.path.exists(sample):
+            self.skipTest("no sample book to read")
+        out = tempfile.mkdtemp()
+        figures = library.page_figures(sample, 1, 1, out, "Adrenal", 4)
+        self.assertTrue(figures, "a page with figures must give figures")
+        self.assertTrue(all(f["caption"] for f in figures), "every figure carries its caption")
+
+
+class StructureTest(unittest.TestCase):
+    """What he asked for: points, headings and tables, never a paragraph."""
+
+    def test_a_paragraph_comes_back_as_short_points(self):
+        from app import note_en
+        log = []
+        items = [("C", "T", "", "bullet", {
+            "text": "The ovary lies on the lateral pelvic wall. It sits in the ovarian fossa. "
+                    "It is almond shaped.",
+            "quote": "q"})]
+        out = note_en._tidy(items, log.append)
+        self.assertEqual([o[4]["text"] for o in out],
+                         ["The ovary lies on the lateral pelvic wall.",
+                          "It sits in the ovarian fossa.", "It is almond shaped."])
+        self.assertTrue(any("split into short points" in line for line in log))
+
+    def test_a_table_keeps_four_columns_at_most(self):
+        from app import note_en
+        items = [("C", "T", "", "table", {
+            "head": ["A", "B", "C", "D", "E"],
+            "rows": [{"cells": ["1", "2", "3", "4", "5"], "quote": "q"},
+                     {"cells": ["6", "7", "8", "9", "10"], "quote": "q"}]})]
+        out = note_en._tidy(items, lambda *a: None)
+        self.assertEqual(out[0][4]["head"], ["A", "B", "C", "D"])
+        self.assertEqual(out[0][4]["rows"][0]["cells"], ["1", "2", "3", "4"])
+
+    def test_the_prompt_asks_for_structure_and_forbids_paragraphs(self):
+        from app import note_en
+        self.assertIn("paragraph", note_en.SYSTEM_EN.lower())
+        self.assertIn("chapter", note_en.SYSTEM_EN)
+        self.assertIn("table", note_en.SYSTEM_EN.lower())
+        self.assertIn("chapter", note_en.SYSTEM_AR)
+        self.assertIn("جدول", note_en.SYSTEM_AR)
+
+
 class RenderTest(unittest.TestCase):
     def test_the_note_pdf_holds_the_chapters_topics_boxes_and_the_table(self):
         import pymupdf
@@ -491,7 +651,7 @@ class RenderTest(unittest.TestCase):
         document, _ = note_en.build(TRANSCRIPT, FakeGroq(), pause=0, log=lambda *a: None)
         document.title = "Lecture Note — Anatomy"
         out = os.path.join(tempfile.mkdtemp(), "note.pdf")
-        pages = note_pdf(document, out, ["⏱️ 34:10", "📝 1,301 words", "🖼️ off"],
+        pages = note_pdf(document, out, ["34:10 min", "1,301 words", "images off"],
                          subtitle="مذكرة محاضرة", fonts=FONTS)
         self.assertGreaterEqual(pages, 1)
         text = "".join(pymupdf.open(out)[i].get_text()
@@ -505,7 +665,7 @@ class RenderTest(unittest.TestCase):
         from app.render_doc import verbatim_pdf
         out = os.path.join(tempfile.mkdtemp(), "v.pdf")
         verbatim_pdf(TRANSCRIPT, 2050, out, title="Lecture transcript",
-                     subtitle="التفريغ الحرفي", meta=["⏱️ 34:10"], fonts=FONTS)
+                     subtitle="التفريغ الحرفي", chips=["34:10 min"], fonts=FONTS)
         doc = pymupdf.open(out)
         text = "".join(doc[i].get_text() for i in range(doc.page_count))
         self.assertRegex(text, r"\d\d:\d\d")
@@ -517,7 +677,7 @@ class RenderTest(unittest.TestCase):
         out = os.path.join(tempfile.mkdtemp(), "q.pdf")
         questions_pdf([("What does the broad ligament cover?",
                         "It covers the uterus, the fallopian tube and the ovary.")],
-                      out, title="Important questions", meta=["⏱️ 34:10"], fonts=FONTS)
+                      out, title="Important questions", chips=["34:10 min"], fonts=FONTS)
         doc = pymupdf.open(out)
         text = "".join(doc[i].get_text() for i in range(doc.page_count))
         self.assertIn("What does the broad ligament cover?", text)

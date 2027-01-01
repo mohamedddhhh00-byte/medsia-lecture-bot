@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
-"""The PDF for all three modes: the medical note, the questions, the verbatim transcript.
+"""The PDFs, in Medsia's own clothes.
 
-One visual language: teal masthead, chapter bars, numbered topics, ❖ sub-topics, bullets,
-IMPORTANT / MCQ POINT boxes, tables. Arabic content is RTL, English content is LTR, and a
-Latin term inside an Arabic line keeps its own direction.
+Medsia's identity, taken from the site: deep green and gold on warm paper, Source Serif for the
+titles, Inter for the Latin text, Noto Naskh for the Arabic. The structure follows the sample the
+student approved (numbered sections, sub-topic pills, ❖ sub-headings, IMPORTANT and MCQ boxes,
+tables, figures), but the colours, the marks and the footer are Medsia's, not anyone else's.
+
+Three documents come out of here: the medical note, the questions, the verbatim transcript, and a
+fourth for the pictures of a lecture.
 """
 import html
 import os
@@ -11,17 +15,22 @@ import re
 
 from .note import flat, sentences
 
-ACCENT = "#0E7C7B"
-ACCENT_DARK = "#0A5A59"
-INK = "#16202A"
-MUTED = "#5E6E72"
-RULE = "#DDE7E7"
-RED = "#C0392B"
-RED_BG = "#FDF3F2"
-TEAL_BG = "#EEF6F6"
-CHIP_BG = "#DDF0EF"
-BLOCK_WORDS = 100
+# -- Medsia's palette (medsia.surge.sh) ------------------------------------
+GREEN = "#0a7a58"
+GREEN_DEEP = "#0b4a3a"
+INK = "#16342c"
+MUTED = "#55746b"
+MINT = "#e6f6ee"
+MINT_LINE = "#bfe3d4"
+GOLD = "#997415"
+GOLD_SOFT = "#c39a52"
+GOLD_BG = "#f7efd6"
+PAPER = "#fbf6e8"
+RED = "#c13d50"
+RED_BG = "#fbe9ec"
+LINE = "#e3ece7"
 
+BLOCK_WORDS = 100
 LATIN = re.compile(r"([A-Za-z][A-Za-z0-9\-']*(?:\s+[A-Za-z][A-Za-z0-9\-']*)*)")
 
 
@@ -30,10 +39,10 @@ def esc(t):
 
 
 def with_terms(t):
-    """Arabic sentence with the English terms in bold, and the space beside them kept.
+    """Arabic line with the Latin term marked, and the space beside it kept.
 
     A Latin run inside an Arabic line has to be isolated: without it the renderer drops the
-    space between the two scripts ("عنديtwo ovaries") and the line reads wrong.
+    space between the two scripts and the line reads wrong.
     """
     return LATIN.sub(lambda m: '<b class="en" dir="ltr">%s</b>' % m.group(1), esc(t))
 
@@ -63,123 +72,192 @@ def blocks_of(text, duration):
 
 
 CSS = """
-@font-face { font-family: 'Naskh'; src: url('%(arabic)s') format('truetype'); }
-@font-face { font-family: 'Sans'; src: url('%(sans)s') format('truetype'); }
-@font-face { font-family: 'Sans'; font-weight: bold; src: url('%(sans_bold)s') format('truetype'); }
-@page { size: A4; margin: 15mm 15mm 14mm 15mm;
-        @bottom-center { content: counter(page) " / " counter(pages);
-                         font-family: 'Sans'; font-size: 8pt; color: #93A3A3; direction: ltr; } }
+@font-face { font-family: 'Inter'; src: url('%(inter)s') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Inter'; src: url('%(inter)s') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Serif4'; src: url('%(serif)s') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Serif4'; src: url('%(serif)s') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Naskh'; src: url('%(naskh)s') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Naskh'; src: url('%(naskh_bold)s') format('truetype'); font-weight: 700; }
+
+@page {
+  size: A4; margin: 30pt 24pt 34pt 24pt;
+  @bottom-left { content: "MEDSIA"; font-family: 'Inter'; font-size: 7.4pt; letter-spacing: 1.4pt;
+                 color: %(gold)s; }
+  @bottom-right { content: counter(page) " / " counter(pages); font-family: 'Inter';
+                  font-size: 7.4pt; color: %(muted)s; }
+}
 html, body { margin: 0; padding: 0; }
-body { font-family: 'Naskh'; font-size: 10.6pt; color: %(ink)s; line-height: 1.8;
-       direction: %(dir)s; text-align: %(align)s; }
-body.en { font-family: 'Sans'; font-size: 10pt; line-height: 1.6; }
-b { font-family: 'Sans'; font-weight: bold; font-size: 9.4pt; color: %(ink)s; }
+body { font-family: 'Inter'; font-size: 10.4pt; line-height: 1.55; color: %(ink)s; }
+body.ar { font-family: 'Naskh'; font-size: 11pt; line-height: 1.75; direction: rtl; text-align: right; }
+b { font-weight: 700; }
 b.en { unicode-bidi: isolate; direction: ltr; }
 
-.masthead { background: %(accent)s; color: #FFFFFF; padding: 13pt 14pt 11pt 14pt; }
-.masthead .brand { font-family: 'Sans'; font-size: 8pt; letter-spacing: 1.6pt;
-                   color: #BFE3E2; direction: ltr; text-align: left; }
-.masthead h1 { font-family: 'Sans'; font-size: 18pt; font-weight: bold; margin: 3pt 0 2pt 0;
-               letter-spacing: 0.2pt; direction: ltr; text-align: left; }
-.masthead .ar { font-size: 10.5pt; color: #DDF0EF; direction: rtl; text-align: right; }
-.masthead .meta { margin-top: 6pt; direction: ltr; text-align: left; }
-.masthead .chip { font-family: 'Sans'; font-size: 8.2pt; color: #08302F; background: %(chip)s;
-                  padding: 1.5pt 6pt; margin-left: 4pt; unicode-bidi: isolate; }
+/* -- the first page ---------------------------------------------------- */
+.head { margin-bottom: 9pt; }
+.head table { width: 100%%; border-collapse: collapse; }
+.head td { vertical-align: middle; padding: 0; }
+.head .logo { width: 118pt; }
+.head .who { text-align: right; font-family: 'Inter'; font-size: 7.6pt; letter-spacing: 1.6pt;
+             color: %(gold)s; }
 
-.chapter { background: %(accent_dark)s; color: #FFFFFF; padding: 7pt 10pt; margin: 16pt 0 8pt 0;
-           page-break-after: avoid; }
-.chapter .n { font-family: 'Sans'; font-size: 10pt; font-weight: bold; color: %(accent_dark)s;
-              background: #FFFFFF; padding: 1pt 5pt; margin-%(start)s: 8pt; }
-.chapter .t { font-family: 'Sans'; font-size: 13.5pt; font-weight: bold; }
+.banner { background: %(green)s; border-radius: 9pt; padding: 5pt; }
+.banner .inner { border: 1.1pt dashed rgba(255,255,255,0.82); border-radius: 6pt;
+                 padding: 13pt 18pt 12pt 18pt; }
+.banner h1 { font-family: 'Serif4'; font-style: italic; font-weight: 700; font-size: 19pt;
+             color: #ffffff; margin: 0; }
+.banner .sub { font-family: 'Naskh'; font-size: 10pt; color: #dff0e8; margin-top: 3pt;
+                direction: rtl; text-align: right; }
 
-.sec { background: %(accent)s; color: #FFFFFF; padding: 5pt 9pt; margin: 13pt 0 6pt 0;
-       page-break-after: avoid; }
-.sec .num { font-family: 'Sans'; font-size: 10.5pt; font-weight: bold; color: %(accent_dark)s;
-            background: #FFFFFF; padding: 1pt 5pt; margin-%(start)s: 8pt; }
-.sec .t { font-family: 'Sans'; font-size: 12.5pt; font-weight: bold; }
+.chips { margin: 7pt 0 0 0; }
+.chips .chip { font-family: 'Inter'; font-size: 7.6pt; color: %(green_deep)s; background: %(mint)s;
+               border: 0.5pt solid %(mint_line)s; border-radius: 8pt; padding: 2pt 8pt;
+               margin-right: 4pt; }
 
-h3 { font-family: 'Sans'; font-size: 10.2pt; font-weight: bold; color: %(accent)s;
-     margin: 9pt 0 3pt 0; page-break-after: avoid; }
-h3 .dia { font-size: 9pt; }
+/* -- the numbered section ---------------------------------------------- */
+.sec { margin: 14pt 0 6pt 0; page-break-after: avoid; background: %(mint)s; border-radius: 8pt; }
+.sec table { width: 100%%; border-collapse: collapse; }
+.sec td { padding: 0; vertical-align: middle; }
+.sec td.n { width: 62pt; background: %(green)s; color: #ffffff; font-family: 'Serif4';
+            font-style: italic; font-weight: 700; font-size: 27pt; text-align: center;
+            padding: 7pt 0; border-radius: 8pt 0 0 8pt; }
+.sec td.t { color: %(green_deep)s; font-family: 'Serif4'; font-weight: 700; font-size: 13.6pt;
+            padding: 9pt 12pt; }
+body.ar .sec td.n { border-radius: 0 8pt 8pt 0; }
+body.ar .sec td.t { font-family: 'Naskh'; font-weight: 700; }
 
-ul { list-style: none; margin: 0 0 4pt 0; padding: 0; }
-li { position: relative; padding-%(start)s: 13pt; margin-bottom: 2.5pt;
-     page-break-inside: avoid; }
-li:before { content: ""; position: absolute; %(start)s: 2pt; top: 7pt; width: 3.2pt;
-            height: 3.2pt; background: %(accent)s; }
+/* -- the sub-topic pill ------------------------------------------------ */
+.pill { margin: 11pt 0 5pt 0; page-break-after: avoid; }
+.pill span { display: inline-block; background: %(green_deep)s; color: #ffffff;
+             font-family: 'Inter'; font-weight: 700; font-size: 11.6pt; padding: 4pt 13pt;
+             border-radius: 13pt; }
+.pill i { color: %(gold_soft)s; font-style: normal; margin-right: 6pt; }
+body.ar .pill span { font-family: 'Naskh'; font-size: 12pt; }
 
-.box { padding: 6pt 9pt; margin: 6pt 0; page-break-inside: avoid; }
-.box .tag { font-family: 'Sans'; font-size: 7.6pt; font-weight: bold; letter-spacing: 0.7pt;
-            color: #FFFFFF; padding: 1.5pt 5pt; direction: ltr; }
-.box p { margin: 3pt 0 0 0; }
-.imp { background: %(red_bg)s; border-%(start)s: 3pt solid %(red)s; }
+/* -- the ❖ sub-heading ------------------------------------------------- */
+h3 { font-family: 'Inter'; font-size: 10.6pt; font-weight: 700; font-style: italic;
+     color: %(green)s; margin: 9pt 0 3pt 0; page-break-after: avoid;
+     border-bottom: 0.7pt solid %(mint_line)s; padding-bottom: 2pt; }
+h3 .dia { color: %(gold)s; font-style: normal; margin-right: 4pt; }
+body.ar h3 { font-family: 'Naskh'; font-size: 11.6pt; }
+
+/* -- bullets ----------------------------------------------------------- */
+ul.b { list-style: none; margin: 0 0 5pt 0; padding: 0; }
+ul.b li { position: relative; padding-left: 14pt; margin-bottom: 3pt; page-break-inside: avoid; }
+ul.b li:before { content: ""; position: absolute; left: 1pt; top: 6pt; width: 4.6pt; height: 4.6pt;
+                 border-radius: 50%%; background: %(green)s; }
+ul.b ul li:before { background: #ffffff; border: 0.9pt solid %(gold)s; width: 4pt; height: 4pt; }
+ul.b ul { margin-top: 2pt; }
+body.ar ul.b li { padding-left: 0; padding-right: 14pt; }
+body.ar ul.b li:before { left: auto; right: 1pt; }
+
+/* -- boxes ------------------------------------------------------------- */
+.box { border-radius: 5pt; padding: 7pt 10pt; margin: 8pt 0; page-break-inside: avoid; }
+.box .tag { display: inline-block; font-family: 'Inter'; font-size: 7.2pt; font-weight: 700;
+            letter-spacing: 0.9pt; color: #ffffff; padding: 2pt 7pt; border-radius: 2pt; }
+.box p { margin: 4pt 0 0 0; }
+.imp { background: %(red_bg)s; border-left: 3pt solid %(red)s; }
 .imp .tag { background: %(red)s; }
-.mcq { background: %(teal_bg)s; border-%(start)s: 3pt solid %(accent)s; }
-.mcq .tag { background: %(accent)s; }
+.mcq { background: %(gold_bg)s; border-left: 3pt solid %(gold)s; }
+.mcq .tag { background: %(gold)s; }
+body.ar .imp { border-left: 0; border-right: 3pt solid %(red)s; }
+body.ar .mcq { border-left: 0; border-right: 3pt solid %(gold)s; }
 
-table.tbl { border-collapse: collapse; width: 100%%; margin: 7pt 0 9pt 0; font-size: 9.2pt;
+/* -- tables ------------------------------------------------------------ */
+table.tbl { width: 100%%; border-collapse: collapse; margin: 8pt 0 10pt 0; font-size: 9.6pt;
             page-break-inside: avoid; }
-table.tbl th { background: %(teal_bg)s; color: %(accent_dark)s; font-family: 'Sans';
-               font-size: 8.8pt; font-weight: bold; text-align: %(align)s; padding: 4pt 6pt;
-               border-bottom: 1.2pt solid %(accent)s; }
-table.tbl td { padding: 4pt 6pt; border-bottom: 0.5pt solid %(rule)s; vertical-align: top; }
-table.tbl tr:nth-child(even) td { background: #FAFCFC; }
+table.tbl th { background: %(mint)s; color: %(green_deep)s; font-weight: 700; text-align: left;
+               padding: 5pt 7pt; border-bottom: 1.2pt solid %(green)s; }
+table.tbl td { padding: 5pt 7pt; border-bottom: 0.5pt solid %(line)s; vertical-align: top; }
+table.tbl tr:nth-child(even) td { background: #fcfdfa; }
+body.ar table.tbl th { text-align: right; }
 
-.fig { margin: 9pt 0 11pt 0; page-break-inside: avoid; text-align: center; }
-.fig img { max-width: 100%%; max-height: 92mm; border: 0.6pt solid %(rule)s; }
-.fig figcaption { font-family: 'Sans'; font-size: 7.4pt; color: %(muted)s; margin-top: 2pt;
-                  direction: ltr; }
+/* -- figures ----------------------------------------------------------- */
+figure { margin: 10pt 0 12pt 0; text-align: center; page-break-inside: avoid; }
+figure img { max-width: 100%%; max-height: 250pt; border: 0.7pt solid %(mint_line)s; padding: 2pt;
+             background: #ffffff; }
+figcaption { font-family: 'Inter'; font-size: 8.2pt; color: %(muted)s; margin-top: 4pt; }
 
-.qa { border-%(start)s: 2.5pt solid %(accent)s; padding: 5pt 9pt; margin: 0 0 9pt 0;
+/* -- questions --------------------------------------------------------- */
+.qa { border-left: 2.5pt solid %(green)s; padding: 4pt 10pt; margin: 0 0 10pt 0;
       page-break-inside: avoid; }
-.qa .q { font-weight: bold; color: %(accent_dark)s; }
-.qa .a { color: #3B4750; margin-top: 2pt; }
+.qa .q { font-family: 'Serif4'; font-weight: 700; color: %(green_deep)s; font-size: 10.8pt; }
+.qa .a { color: #2d4a41; margin-top: 2pt; }
 
-.tblock { margin: 0 0 6pt 0; padding-%(start)s: 42pt; position: relative; }
-.tblock .ts { position: absolute; %(start)s: 0; top: 4pt; font-family: 'Sans'; font-size: 7.8pt;
-              color: #9AABAB; direction: ltr; }
+/* -- transcript -------------------------------------------------------- */
+.tblock { margin: 0 0 7pt 0; padding-left: 44pt; position: relative; }
+.tblock .ts { position: absolute; left: 0; top: 5pt; font-family: 'Inter'; font-size: 7.4pt;
+              color: %(gold_soft)s; }
 .tblock p { margin: 0; }
 
-.unclear { margin-top: 14pt; border-top: 0.7pt solid %(rule)s; padding-top: 7pt; }
-.unclear h3 { color: %(muted)s; }
-.unclear p { color: %(muted)s; font-size: 9.6pt; margin: 0; }
+.unclear { margin-top: 14pt; border-top: 0.7pt solid %(line)s; padding-top: 7pt; }
+.unclear h3 { color: %(muted)s; border: 0; }
+.unclear p { color: %(muted)s; font-size: 9pt; margin: 0; }
+
+/* -- the pictures document --------------------------------------------- */
+.doc-title { font-family: 'Serif4'; font-weight: 700; font-size: 20pt; color: #1d2b26; margin: 0 0 5pt 0; }
+.doc-rule { border-top: 0.8pt solid %(gold_soft)s; margin: 0 0 12pt 0; }
+.band { background: %(mint)s; padding: 6pt 9pt; margin: 13pt 0 3pt 0; border-left: 4pt solid %(green)s;
+        page-break-after: avoid; }
+.band .n { font-family: 'Serif4'; font-style: italic; font-weight: 700; color: %(green)s;
+           font-size: 11.6pt; margin-right: 9pt; }
+.band .t { font-family: 'Inter'; font-weight: 700; color: %(green_deep)s; font-size: 11.4pt; }
+.sub2 { font-family: 'Inter'; font-weight: 700; font-size: 10.4pt; color: #1d2b26; margin: 9pt 0 6pt 0;
+        border-bottom: 0.7pt dotted %(gold_soft)s; padding-bottom: 3pt; }
+table.figs { width: 100%%; table-layout: fixed; border-collapse: separate; border-spacing: 7pt 0;
+             margin: 0 0 9pt 0; }
+table.figs td { width: 50%%; vertical-align: top; }
+.figbox { border: 0.7pt solid %(mint_line)s; padding: 6pt; text-align: center;
+          page-break-inside: avoid; }
+.figbox img { max-width: 100%%; max-height: 200pt; }
+.figbox .cap { font-family: 'Inter'; font-size: 8.2pt; color: #4a5f57; margin-top: 4pt; }
 """
 
 
-def _css(fonts, lang):
-    arabic = lang != "en"
+def _css(fonts):
     return CSS % dict(
-        accent=ACCENT, accent_dark=ACCENT_DARK, ink=INK, muted=MUTED, rule=RULE,
-        red=RED, red_bg=RED_BG, teal_bg=TEAL_BG, chip=CHIP_BG,
-        dir="rtl" if arabic else "ltr", align="right" if arabic else "left",
-        start="right" if arabic else "left",
-        arabic="file://" + os.path.abspath(fonts["arabic"]),
-        sans="file://" + os.path.abspath(fonts["sans"]),
-        sans_bold="file://" + os.path.abspath(fonts["sans_bold"]))
+        green=GREEN, green_deep=GREEN_DEEP, ink=INK, muted=MUTED, mint=MINT, mint_line=MINT_LINE,
+        gold=GOLD, gold_soft=GOLD_SOFT, gold_bg=GOLD_BG, paper=PAPER, red=RED, red_bg=RED_BG,
+        line=LINE,
+        inter="file://" + os.path.abspath(fonts["inter"]),
+        serif="file://" + os.path.abspath(fonts["serif"]),
+        naskh="file://" + os.path.abspath(fonts["naskh"]),
+        naskh_bold="file://" + os.path.abspath(fonts["naskh_bold"]),
+    )
 
 
-def _masthead(title, subtitle, meta, lang):
-    chips = "".join('<span class="chip">%s</span>' % esc(chip) for chip in meta)
-    return ('<div class="masthead"><div class="brand">MEDSIA</div>'
-            "<h1>%s</h1>%s<div class=\"meta\">%s</div></div>"
-            % (esc(title), ('<div class="ar">%s</div>' % esc(subtitle)) if subtitle else "", chips))
+def _head(title, subtitle, chips, fonts, logo=None):
+    mark = ""
+    if logo and os.path.exists(logo):
+        mark = '<img class="logo" src="file://%s">' % os.path.abspath(logo)
+    chip_html = "".join('<span class="chip">%s</span>' % esc(c) for c in chips or [])
+    return ('<div class="head"><table><tr><td>%s</td>'
+            '<td class="who">MEDSIA</td></tr></table></div>'
+            '<div class="banner"><div class="inner"><h1>%s</h1>%s</div></div>'
+            '<div class="chips">%s</div>'
+            % (mark, esc(title), ('<div class="sub">%s</div>' % esc(subtitle)) if subtitle else "",
+               chip_html))
 
 
-def _blocks_html(blocks, lang, text_fn):
-    out, bullets = [], []
+def _blocks_html(blocks, arabic):
+    out, bullets, nested = [], [], []
+    text_fn = with_terms if arabic else esc
 
     def flush():
-        if bullets:
-            out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % b for b in bullets))
+        if bullets or nested:
+            items = "".join("<li>%s</li>" % b for b in bullets)
+            if nested:
+                items += "<ul>%s</ul>" % "".join("<li>%s</li>" % b for b in nested)
+            out.append('<ul class="b">%s</ul>' % items)
             del bullets[:]
+            del nested[:]
 
     for block in blocks:
         kind = block.get("kind")
         if kind == "sub":
             flush()
-            out.append('<h3><span class="dia">❖</span> %s</h3>' % esc(block["text"]))
+            out.append('<h3><span class="dia">❖</span>%s</h3>' % esc(block["text"]))
         elif kind == "bullet":
-            bullets.append(text_fn(block["text"]))
+            (nested if block.get("level") == 2 else bullets).append(text_fn(block["text"]))
         elif kind == "table":
             flush()
             out.append(_table(block))
@@ -201,59 +279,86 @@ def _table(block):
 
 
 def _figures(images):
-    out = []
-    for image in images:
-        out.append('<figure class="fig"><img src="file://%s"><figcaption>%s</figcaption></figure>'
-                   % (os.path.abspath(image["path"]), esc(image.get("caption") or "")))
-    return "".join(out)
+    return "".join('<figure><img src="file://%s"><figcaption>%s</figcaption></figure>'
+                   % (os.path.abspath(image["path"]), esc(image.get("caption") or ""))
+                   for image in images)
 
 
-def note_html(document, meta, subtitle="", unclear=None, fonts=None):
+def note_html(document, chips, subtitle="", unclear=None, fonts=None, logo=None):
     fonts = fonts or {}
-    lang = getattr(document, "lang", "en")
-    text_fn = with_terms if lang != "en" else esc
+    arabic = getattr(document, "lang", "en") != "en"
     body = []
     chapter_no = 0
     for chapter in document.chapters:
         if chapter.get("title"):
             chapter_no += 1
-            body.append('<div class="chapter"><span class="n">%02d</span> '
-                        '<span class="t">%s</span></div>' % (chapter_no, esc(chapter["title"])))
-        topic_no = 0
+            body.append('<div class="sec"><table><tr><td class="n">%02d</td>'
+                        '<td class="t">%s</td></tr></table></div>'
+                        % (chapter_no, esc(chapter["title"])))
         for topic in chapter["topics"]:
-            topic_no += 1
-            body.append('<div class="sec"><span class="num">%02d</span> '
-                        '<span class="t">%s</span></div>' % (topic_no, esc(topic["title"])))
-            body.append(_blocks_html(topic.get("blocks") or [], lang, text_fn))
+            body.append('<div class="pill"><span><i>❖</i>%s</span></div>' % esc(topic["title"]))
+            body.append(_blocks_html(topic.get("blocks") or [], arabic))
             body.append(_figures(topic.get("images") or []))
     unclear_html = ""
     if unclear:
         unclear_html = ('<div class="unclear"><h3>Not clear in the recording · اللي مش واضح</h3>'
                         "<p>%s</p></div>" % esc(" · ".join(unclear)))
-    return ('<!doctype html><html dir="%s" lang="%s"><head><meta charset="utf-8">'
-            "<style>%s</style></head><body class=\"%s\">%s%s%s</body></html>"
-            % ("rtl" if lang != "en" else "ltr", "ar" if lang != "en" else "en",
-               _css(fonts, lang), "" if lang != "en" else "en",
-               _masthead(document.title or "Lecture Note", subtitle, meta, lang),
+    return ('<!doctype html><html dir="%s" lang="%s"><head><meta charset="utf-8"><style>%s</style>'
+            "</head><body class=\"%s\">%s%s%s</body></html>"
+            % ("rtl" if arabic else "ltr", "ar" if arabic else "en", _css(fonts),
+               "ar" if arabic else "",
+               _head(document.title or "Lecture Note", subtitle, chips, fonts, logo),
                "".join(body), unclear_html))
 
 
-def verbatim_html(text, duration, title, subtitle, meta, fonts=None):
+def verbatim_html(text, duration, title, subtitle, chips, fonts=None, logo=None):
     fonts = fonts or {}
     blocks = "".join('<div class="tblock"><span class="ts">%s</span><p>%s</p></div>'
                      % (clock(at), with_terms(chunk)) for at, chunk in blocks_of(text, duration))
-    return ('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">'
-            "<style>%s</style></head><body>%s%s</body></html>"
-            % (_css(fonts, "ar"), _masthead(title, subtitle, meta, "ar"), blocks))
+    return ('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><style>%s</style>'
+            '</head><body class="ar">%s%s</body></html>'
+            % (_css(fonts), _head(title, subtitle, chips, fonts, logo), blocks))
 
 
-def questions_html(pairs, title, subtitle, meta, fonts=None):
+def questions_html(pairs, title, subtitle, chips, fonts=None, logo=None):
     fonts = fonts or {}
     qa = "".join('<div class="qa"><div class="q">%s</div><div class="a">%s</div></div>'
                  % (esc(q), esc(a)) for q, a in pairs)
-    return ('<!doctype html><html dir="ltr" lang="en"><head><meta charset="utf-8">'
-            "<style>%s</style></head><body class=\"en\">%s%s</body></html>"
-            % (_css(fonts, "en"), _masthead(title, subtitle, meta, "en"), qa))
+    return ('<!doctype html><html dir="ltr" lang="en"><head><meta charset="utf-8"><style>%s</style>'
+            '</head><body class="en">%s%s</body></html>'
+            % (_css(fonts), _head(title, subtitle, chips, fonts, logo), qa))
+
+
+def images_html(title, sections, chips=None, fonts=None, logo=None):
+    """The pictures of one lecture: numbered sections, sub-headings, figures in frames."""
+    fonts = fonts or {}
+    body = []
+    for section in sections:
+        if section.get("title"):
+            body.append('<div class="band"><span class="n">%s</span><span class="t">%s</span></div>'
+                        % (esc(section.get("number") or ""), esc(section["title"])))
+        for group in section.get("groups") or []:
+            if group.get("title"):
+                body.append('<div class="sub2">%s</div>' % esc(group["title"]))
+            figures = group.get("figures") or []
+            for start in range(0, len(figures), 2):
+                pair = figures[start:start + 2]
+                cells = "".join(
+                    '<td><div class="figbox"><img src="file://%s"><div class="cap">%s</div></div></td>'
+                    % (os.path.abspath(f["path"]), esc(f.get("caption") or "")) for f in pair)
+                if len(pair) == 1:
+                    cells += "<td></td>"
+                body.append('<table class="figs"><tr>%s</tr></table>' % cells)
+    head = ""
+    if logo and os.path.exists(logo):
+        head = ('<div class="head"><table><tr><td><img class="logo" src="file://%s"></td>'
+                '<td class="who">MEDSIA</td></tr></table></div>'
+                % os.path.abspath(logo))
+    chips_html = "".join('<span class="chip">%s</span>' % esc(c) for c in chips or [])
+    return ('<!doctype html><html dir="ltr" lang="en"><head><meta charset="utf-8"><style>%s</style>'
+            '</head><body>%s<div class="doc-title">%s</div><div class="doc-rule"></div>'
+            '<div class="chips">%s</div>%s</body></html>'
+            % (_css(fonts), head, esc(title), chips_html, "".join(body)))
 
 
 def _pdf(html_text, out_path):
@@ -264,15 +369,19 @@ def _pdf(html_text, out_path):
     return len(doc.pages)
 
 
-def note_pdf(document, out_path, meta, subtitle="", unclear=None, fonts=None):
-    return _pdf(note_html(document, meta, subtitle, unclear, fonts), out_path)
+def note_pdf(document, out_path, chips, subtitle="", unclear=None, fonts=None, logo=None):
+    return _pdf(note_html(document, chips, subtitle, unclear, fonts, logo), out_path)
 
 
-def verbatim_pdf(text, duration, out_path, title="Lecture transcript", subtitle="",
-                 meta=None, fonts=None):
-    return _pdf(verbatim_html(text, duration, title, subtitle, meta or [], fonts), out_path)
+def verbatim_pdf(text, duration, out_path, title="Lecture transcript", subtitle="", chips=None,
+                 fonts=None, logo=None):
+    return _pdf(verbatim_html(text, duration, title, subtitle, chips or [], fonts, logo), out_path)
 
 
-def questions_pdf(pairs, out_path, title="Important questions", subtitle="", meta=None,
-                  fonts=None):
-    return _pdf(questions_html(pairs, title, subtitle, meta or [], fonts), out_path)
+def questions_pdf(pairs, out_path, title="Important questions", subtitle="", chips=None,
+                  fonts=None, logo=None):
+    return _pdf(questions_html(pairs, title, subtitle, chips or [], fonts, logo), out_path)
+
+
+def images_pdf(title, sections, out_path, chips=None, fonts=None, logo=None):
+    return _pdf(images_html(title, sections, chips, fonts, logo), out_path)

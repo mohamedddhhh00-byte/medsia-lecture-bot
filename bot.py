@@ -17,11 +17,11 @@ import time
 import uuid
 
 from app import doc as docmod
-from app import figures, messages_ar as M, note_en, note_flow
+from app import figures, library, messages_ar as M, note_en, note_flow
 from app.config import Config
 from app.groq import Groq, GroqError, duration_of, ffmpeg_bin
 from app.limits import Limiter
-from app.render_doc import note_pdf, questions_pdf, verbatim_pdf
+from app.render_doc import images_pdf, note_pdf, questions_pdf, verbatim_pdf
 from app.store import Store
 from app.terms import apply_terms
 from app.telegram import Bot as Telegram, TelegramError
@@ -89,6 +89,7 @@ class MedsiaBot:
         self.offset_path = os.path.join(config.data_dir, "offset.txt")
         self.pending_dir = os.path.join(config.data_dir, "pending")
         self.awaiting = {}       # user_id -> the recording waiting for a choice
+        self.awaiting_images = set()   # users who tapped "صور على محاضرة" and owe a lecture name
         self.running = {}        # user_id -> True while their job runs
         self.cancelled = set()   # user ids that pressed /cancel
         os.makedirs(config.work_dir, exist_ok=True)
@@ -126,6 +127,10 @@ class MedsiaBot:
         if text.startswith("/"):
             return self.on_command(chat_id, user_id, text.split()[0].split("@")[0].lower(), reply_to)
 
+        if user_id in self.awaiting_images and text:
+            self.awaiting_images.discard(user_id)
+            return self.send_pictures(chat_id, user_id, text, reply_to)
+
         deck = pick_deck(message)
         if deck:
             return self.take_deck(chat_id, user_id, deck, message)
@@ -138,10 +143,8 @@ class MedsiaBot:
             self.tg.send(chat_id, M.SEND_RECORDING, reply_to=reply_to, markup=M.MENU)
             return
         if text == M.MENU_IMAGES:
-            settings = self.store.settings(user_id)
-            state = M.STATE_ON if settings["images"] else M.STATE_OFF
-            self.tg.send(chat_id, M.IMAGES_ASK.format(state=state), reply_to=reply_to,
-                         markup=M.MENU)
+            self.awaiting_images.add(user_id)
+            self.tg.send(chat_id, M.IMAGES_NAME, reply_to=reply_to, markup=M.MENU)
             return
         if text == M.MENU_SHARE:
             return self.share(chat_id, reply_to)
@@ -291,7 +294,43 @@ class MedsiaBot:
                                              limit=self.config.daily_jobs),
                      reply_to=reply_to, markup=M.MENU)
 
+    def send_pictures(self, chat_id, user_id, name, reply_to=None):
+        """The pictures of one lecture, from the books the site already has."""
+        progress = self.tg.send(chat_id, M.IMAGES_WORKING.format(name=name), reply_to=reply_to)
+        progress_id = progress["message_id"]
+        books = library.Books(self.config.supabase_url, self.config.supabase_key,
+                              self.config.book_cache, log=log.info)
+        if not books.ready:
+            self.tg.edit(chat_id, progress_id, M.IMAGES_NO_LIBRARY)
+            return
+        folder = os.path.join(self.config.work_dir, uuid.uuid4().hex)
+        os.makedirs(folder, exist_ok=True)
+        try:
+            sections = books.figures(name, folder)
+            if not sections:
+                self.tg.edit(chat_id, progress_id, M.IMAGES_NONE.format(name=name))
+                return
+            count = sum(len(group["figures"]) for section in sections
+                        for group in section["groups"])
+            self.step(chat_id, progress_id, M.PROGRESS_RENDER)
+            pdf = os.path.join(folder, "pictures.pdf")
+            pages = images_pdf(name, sections, pdf,
+                               chips=["%d figures" % count, "from the college book"],
+                               fonts=self.fonts(), logo=self.config.logo)
+            self.tg.send_document(chat_id, pdf, caption="🖼️ %s — %d صفحة" % (name, pages),
+                                  reply_to=reply_to)
+            self.tg.edit(chat_id, progress_id,
+                         "✅ صور «%s» جاهزة — %d صورة في %d صفحة." % (name, count, pages))
+        except Exception:                                # noqa: BLE001
+            log.exception("pictures failed")
+            self._safe(chat_id, M.FAILED, reply_to)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def cancel(self, chat_id, user_id, reply_to=None):
+        if user_id in self.awaiting_images:
+            self.awaiting_images.discard(user_id)
+            return self.tg.send(chat_id, M.CANCELLED, reply_to=reply_to, markup=M.MENU)
         if user_id in self.awaiting:
             self.awaiting.pop(user_id, None)
             return self.tg.send(chat_id, M.CANCELLED, reply_to=reply_to, markup=M.MENU)
@@ -391,7 +430,7 @@ class MedsiaBot:
                 self.step(chat_id, progress_id, M.PROGRESS_RENDER)
                 pages = verbatim_pdf(text, seconds or 0, pdf, title=title,
                                      subtitle="التفريغ الحرفي، بكلام الدكتور زي ما اتقال",
-                                     meta=chips, fonts=self.fonts())
+                                     chips=chips, fonts=self.fonts(), logo=self.config.logo)
                 what = M.WHAT_VERBATIM
             elif mode == "questions":
                 self.step(chat_id, progress_id, M.PROGRESS_QUESTIONS)
@@ -402,7 +441,7 @@ class MedsiaBot:
                 self.step(chat_id, progress_id, M.PROGRESS_RENDER)
                 pages = questions_pdf(pairs, pdf, title=title,
                                       subtitle="What she stressed in the lecture",
-                                      meta=chips, fonts=self.fonts())
+                                      chips=chips, fonts=self.fonts(), logo=self.config.logo)
                 what = M.WHAT_QUESTIONS
             else:
                 self.step(chat_id, progress_id, M.PROGRESS_NOTE)
@@ -420,7 +459,8 @@ class MedsiaBot:
                         log.exception("the deck could not be read; the note goes without pictures")
                 self.step(chat_id, progress_id, M.PROGRESS_RENDER)
                 pages = note_pdf(document, pdf, chips, subtitle="مذكرة محاضرة",
-                                 unclear=document.unclear, fonts=self.fonts())
+                                 unclear=document.unclear, fonts=self.fonts(),
+                                 logo=self.config.logo)
                 what = M.WHAT_MEDICAL
             self.stopping(user_id)
 
@@ -461,8 +501,8 @@ class MedsiaBot:
 
     # -- building -------------------------------------------------------
     def fonts(self):
-        return {"arabic": self.config.font_regular, "sans": self.config.font_sans,
-                "sans_bold": self.config.font_sans_bold}
+        return {"inter": self.config.font_inter, "serif": self.config.font_serif,
+                "naskh": self.config.font_naskh, "naskh_bold": self.config.font_naskh_bold}
 
     def unclear(self, audio_path):
         from app.note import _silences

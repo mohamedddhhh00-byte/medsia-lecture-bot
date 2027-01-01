@@ -19,38 +19,55 @@ from .note import sentences
 
 SYSTEM_EN = (
     "You write a study note in English for a medical student, from a transcript of an Egyptian "
-    "lecturer speaking Egyptian Arabic. Rules, all of them strict:\n"
-    "1. Write every sentence in English. Keep every medical term in Latin script exactly as the "
-    "lecturer said it (ovary, broad ligament, ampulla, internal iliac artery).\n"
-    "2. Never add a fact, a number, a relation, or an example she did not say. If she did not say "
+    "lecturer speaking Egyptian Arabic. This is a medical document, not prose. Rules, all of them "
+    "strict:\n"
+    "STRUCTURE (this matters most)\n"
+    "1. Never write paragraphs. A block is one short point: 6 to 18 words, one idea, no full stop "
+    "needed at the end. If an idea needs two sentences, it is two blocks.\n"
+    "2. Organise with the hierarchy: chapter (a big division of the lecture), topic (a subject "
+    "inside it), sub (a sub-topic inside the topic, short and noun-like: 'Boundaries', "
+    "'Arterial supply', 'Relations'). Every block names its chapter, topic and, when it has one, "
+    "its sub.\n"
+    "3. Use sub headings generously: when the lecturer moves to a new aspect, open a sub.\n"
+    "4. Whenever she compares two or more things side by side, or classifies a group, use a "
+    "table: head with 2 to 4 short column titles, then rows. At least two rows. A table is never "
+    "one row, and never a sentence.\n"
+    "5. Mark what she stressed: kind 'important' for anything she flagged as important, and kind "
+    "'mcq' for a point she framed as exam material.\n"
+    "CONTENT\n"
+    "6. Write every point in English, with the medical term in Latin script exactly as she said "
+    "it (ovary, broad ligament, ampulla, internal iliac artery). The term goes in the point; do "
+    "not explain it, do not add synonyms.\n"
+    "7. Never add a fact, a number, a relation, or an example she did not say. If she did not say "
     "it, it is not in the note.\n"
-    "3. Follow her order. Give every block a chapter (a big division of the lecture), a topic "
-    "(a subject inside the chapter) and, when it needs one, a sub-topic.\n"
-    "4. Every block carries a quote: the exact Arabic words from the transcript that say it. "
-    "Copy the quote character for character. Do not translate it, do not tidy it, do not shorten "
-    "it below the words that carry the claim.\n"
-    "5. kind is one of: bullet (one point), sub (a sub-topic heading), important (something she "
-    "flagged as important or examinable), mcq (a point she framed as an exam question), "
-    "table (a comparison or a classification she gave as parallel items).\n"
-    "6. A table has head (the column titles) and rows, and every row carries its own quote. Use "
-    "a table only when she listed things side by side (two structures compared, a classification "
-    "with members). At least two rows, at most four columns.\n"
-    "7. One sentence per block, no sentence over 30 words.\n"
+    "8. Follow her order of the lecture.\n"
+    "QUOTE\n"
+    "9. Every block carries a quote: the exact Arabic words from the transcript that say it. Copy "
+    "it character for character. Do not translate it, do not tidy it, do not shorten it below the "
+    "words that carry the claim.\n"
     "Answer with JSON only."
 )
 
 SYSTEM_AR = (
-    "أنت بتكتب مذكرة مراجعة لطالب طب من تفريغ محاضرة لدكتور بيتكلم مصري. القواعد كلها إلزامية:\n"
-    "1. اكتب الجملة بالمصري زي ما الدكتور قالها، من غير ما تعيد صياغتها. المصطلحات الطبية "
-    "باللاتيني زي ما هي (ovary, broad ligament).\n"
-    "2. ممنوع تضيف معلومة أو رقم أو علاقة أو مثال مش موجود في التفريغ.\n"
-    "3. امشي على ترتيب المحاضرة. كل بلوك ليه chapter (فصل) و topic (موضوع) و sub (موضوع فرعي) "
-    "لو محتاج.\n"
-    "4. كل بلوك معاه quote: كلام الدكتور الحرفي اللي بيقول الحاجة دي، منقول حرفيًا من التفريغ.\n"
-    "5. kind واحدة من: bullet، sub، important، mcq، table.\n"
-    "6. الجدول ليه head (عناوين الأعمدة) و rows، وكل صف معاه quote بتاعه. استخدم الجدول لما "
-    "الدكتور يقارن حاجتين أو يصنّف حاجة لأجزاء. صفين على الأقل، 4 أعمدة كتير.\n"
-    "7. جملة واحدة في كل بلوك، مش أكتر من 30 كلمة.\n"
+    "أنت بتكتب مذكرة مراجعة لطالب طب من تفريغ محاضرة لدكتور بيتكلم مصري. دي وثيقة طبية منظمة، "
+    "مش كلام متراكم. القواعد كلها إلزامية:\n"
+    "التنظيم (الأهم)\n"
+    "1. ممنوع باراجرافات. البلوك نقطة واحدة قصيرة: من 6 لـ18 كلمة، فكرة واحدة. لو الفكرة محتاجة "
+    "جملتين، يبقوا بلوكين.\n"
+    "2. رتّب بالهرمية: chapter (فصل) ثم topic (موضوع) ثم sub (موضوع فرعي قصير اسمي: «الحدود»، "
+    "«التغذية الشريانية»، «العلاقات»). كل بلوك بيحدد الفصل والموضوع، والـsub لو ليه.\n"
+    "3. استخدم الـsub كتير: أول ما الدكتور ينتقل لجانب جديد، افتح sub.\n"
+    "4. لما يقارن حاجتين أو أكتر جنب بعض، أو يصنّف مجموعة، اعمل جدول: head بعناوين أعمدة قصيرة "
+    "(2 لـ4)، وبعدها rows. صفين على الأقل. ممنوع جدول بصف واحد أو بجملة.\n"
+    "5. علّم اللي شدّد عليه: kind = important لأي حاجة قال إنها مهمة، و kind = mcq لأي نقطة قال "
+    "إنها بتيجي في الامتحان.\n"
+    "المحتوى\n"
+    "6. اكتب بالمصري زي ما قال، من غير إعادة صياغة. المصطلح الطبي باللاتيني زي ما هو "
+    "(ovary, broad ligament).\n"
+    "7. ممنوع تضيف معلومة أو رقم أو علاقة أو مثال مش موجود في التفريغ.\n"
+    "8. امشي على ترتيب المحاضرة.\n"
+    "الاقتباس\n"
+    "9. كل بلوك معاه quote: كلام الدكتور الحرفي اللي بيقول الحاجة دي، منقول حرفيًا من التفريغ.\n"
     "رد بـ JSON بس."
 )
 
@@ -85,6 +102,43 @@ ASK_QUESTIONS_AR = (
 
 MAX_QUESTIONS = 10
 MAX_CHAPTERS = 20
+MAX_WORDS = 30          # a block longer than this is a paragraph, not a point
+MAX_COLUMNS = 4
+
+
+def _split(text):
+    """A block that came back as a paragraph becomes short points, in her order.
+
+    No words are added or changed: the text is only cut where she paused.
+    """
+    parts = [part.strip() for part in re.split(r"(?<=[.;:؟])\s+", text) if part.strip()]
+    return parts or [text]
+
+
+def _tidy(items, log):
+    """Enforce the shape the student asked for: short points, tables with real columns."""
+    out, split = [], 0
+    for chapter, topic, sub, kind, payload in items:
+        if kind == "table":
+            head = payload["head"][:MAX_COLUMNS]
+            rows = [{"cells": row["cells"][:MAX_COLUMNS], "quote": row["quote"]}
+                    for row in payload["rows"]]
+            out.append((chapter, topic, sub, kind, {"head": head, "rows": rows}))
+            continue
+        if kind == "sub":
+            out.append((chapter, topic, sub, kind, payload))
+            continue
+        parts = _split(payload["text"])
+        if len(parts) > 1:
+            split += 1
+        for part in parts:
+            if len(part.split()) > MAX_WORDS:
+                log("note: a block is %d words, longer than %d: %s"
+                    % (len(part.split()), MAX_WORDS, part[:90]))
+            out.append((chapter, topic, sub, kind, {"text": part, "quote": payload["quote"]}))
+    if split:
+        log("note: %d paragraph(s) split into short points" % split)
+    return out
 
 
 def _chunks(text, size):
@@ -231,7 +285,7 @@ def build(text, groq, pause=30, log=None, chunk_sentences=45, lang="en"):
         if not blocks:
             log("note: part %d came back empty" % number)
         else:
-            items.extend(_flat_blocks(blocks))
+            items.extend(_tidy(_flat_blocks(blocks), log))
         if pause:
             time.sleep(pause)
 

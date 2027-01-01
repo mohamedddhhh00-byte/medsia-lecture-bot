@@ -10,8 +10,14 @@ PDF back:
   each answered in one of her sentences;
 - **تفريغ حرفي** — the verbatim transcript with a time beside every block.
 
-Every PDF carries the recording's length, the word count and whether figures were on. The header
-is Medsia teal; the note language is his choice in the settings (English or Arabic).
+A fourth button, **صور على محاضرة**, takes a lecture name and returns its pictures: the figures are
+pulled out of the college book the site already has (`book_sections` says which pages belong to
+which topic) and laid out with the caption printed under each one.
+
+Every PDF carries the recording's length, the word count and whether figures were on, and every
+page carries the Medsia mark. The design is Medsia's own: the site's deep green and gold, Source
+Serif for titles, Inter for Latin text, Noto Naskh for Arabic, the logo on the first page and
+MEDSIA in the footer of every page.
 
 Open to every student. No invite code, no sign-up, no approval step.
 
@@ -105,6 +111,7 @@ app/verify.py        the support check: a real quote from her words, or the sent
 app/render_doc.py    the three PDFs: teal bars, chapters, topics, ❖ sub-topics, tables,
                      IMPORTANT / MCQ boxes, figures (Arabic RTL, English LTR)
 app/figures.py       figures from the lecture's own deck, under the topic they belong to
+app/library.py       the college books: which pages a lecture is on, and the figures in them
 app/slides.py        figures from the lecture's own deck, logos and blanks dropped
 app/terms.py         transliterated term -> Latin term, from the approved transcript
 app/data/term_map.json  that map
