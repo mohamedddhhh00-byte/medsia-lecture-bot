@@ -16,8 +16,10 @@ if [ -n "$TELEGRAM_API_ID" ] && [ -n "$TELEGRAM_API_HASH" ]; then
     sleep 2
     echo "local Bot API server up on 127.0.0.1:8081"
 else
-    echo "no api_id/api_hash: using the cloud Bot API, 20 MB per file"
-    export MAX_DOWNLOAD_MB="${MAX_DOWNLOAD_MB:-20}"
+    echo "no api_id/api_hash: using the cloud Bot API"
+    # The docs say 20 MB, but Telegram served a 28,649,814-byte recording to this bot
+    # (getFile + download, 200, exact byte count), so the cap below is the real one.
+    export MAX_DOWNLOAD_MB="${MAX_DOWNLOAD_MB:-300}"
 fi
 
 exec python bot.py
