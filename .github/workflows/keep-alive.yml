@@ -1,0 +1,26 @@
+name: keep-alive
+
+# Render's free plan stops the container after ~15 minutes without traffic, and the
+# first webhook after a stop is answered with 502, so Telegram drops the update.
+# This pings the health door often enough that the container never goes to sleep.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /health
+        run: |
+          url="https://medsia-lecture-bot.onrender.com/health"
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 90 "$url")
+            echo "try $i -> $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "health door did not answer 200"
+          exit 1
