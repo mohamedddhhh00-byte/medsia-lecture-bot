@@ -656,7 +656,8 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: STOP.set())
     signal.signal(signal.SIGINT, lambda *_: STOP.set())
 
-    url = webhook.public_url()
+    polling = os.environ.get("POLLING", "").strip().lower() in ("1", "on", "yes", "true")
+    url = "" if polling else webhook.public_url()
     if url:
         secret = os.environ.get("WEBHOOK_SECRET", "")
         door = webhook.serve(bot, secret=secret)
@@ -672,6 +673,16 @@ def main():
         while not STOP.is_set():
             STOP.wait(5)
         return 0
+
+    if polling:
+        # A sleeping free host answers the webhook with 502 and Telegram throws that update
+        # away. With no webhook set, Telegram keeps the update in its queue for a day, so the
+        # poller below picks it up as soon as the container is awake again.
+        try:
+            bot.tg._call("deleteWebhook", {"drop_pending_updates": False})
+            log.info("long polling: webhook removed, Telegram queues updates while we sleep")
+        except Exception:                               # noqa: BLE001
+            log.exception("could not remove the webhook")
 
     door = health.serve(status={"status": "ok", "bot": config.brand})
     if door:
